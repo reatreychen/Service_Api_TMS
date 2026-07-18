@@ -24,7 +24,7 @@ export class CreateKnowledgeBaseArticleDto {
   @IsBoolean()
   published?: boolean;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
-  createdBy: string;
+  createdBy?: string;
 }

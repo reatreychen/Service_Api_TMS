@@ -53,6 +53,11 @@ __decorate([
     __metadata("design:type", String)
 ], TicketAttachment.prototype, "fileUrl", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: 'Cloudinary public_id used for file deletion' }),
+    (0, typeorm_1.Column)({ name: 'cloudinary_public_id', nullable: true }),
+    __metadata("design:type", String)
+], TicketAttachment.prototype, "cloudinaryPublicId", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)(),
     (0, typeorm_1.Column)({ name: 'uploaded_by' }),
     __metadata("design:type", String)

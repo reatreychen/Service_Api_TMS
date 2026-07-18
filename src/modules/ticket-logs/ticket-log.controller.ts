@@ -3,40 +3,50 @@ import {
   Get,
   Post,
   Body,
-  Patch,
   Param,
-  Delete,
+  Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiOkResponse, ApiCreatedResponse } from '@nestjs/swagger';
 import { TicketLogService } from './ticket-log.service';
 import { CreateTicketLogDto } from './dto/create-ticket-log.dto';
-import { UpdateTicketLogDto } from './dto/update-ticket-log.dto';
+import { QueryTicketLogDto } from './dto/query-ticket-log.dto';
+import { TicketLog } from './entities/ticket-log.entity';
+import { ApiResponse } from '../../comon/interfaces/api-response.interface';
 
+@ApiTags('Ticket-logs')
 @Controller('ticket-logs')
 export class TicketLogController {
   constructor(private readonly service: TicketLogService) {}
 
   @Post()
-  create(@Body() dto: CreateTicketLogDto) {
+  @ApiOperation({ summary: 'Record an audit log entry for a ticket' })
+  @ApiCreatedResponse({ type: TicketLog })
+  create(@Body() dto: CreateTicketLogDto): Promise<ApiResponse<TicketLog>> {
     return this.service.create(dto);
   }
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  @ApiOperation({ summary: 'List all ticket logs, optionally filtered by ticketId, actorId, or action' })
+  @ApiOkResponse({ type: [TicketLog] })
+  findAll(@Query() query: QueryTicketLogDto): Promise<ApiResponse<{
+    data: TicketLog[];
+    meta: { total: number };
+  }>> {
+    return this.service.findAll(query);
+  }
+
+  @Get('ticket/:ticketId')
+  @ApiOperation({ summary: 'Get full chronological audit trail for a specific ticket' })
+  @ApiOkResponse({ type: [TicketLog] })
+  findByTicket(@Param('ticketId', ParseUUIDPipe) ticketId: string): Promise<ApiResponse<TicketLog[]>> {
+    return this.service.findByTicket(ticketId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  @ApiOperation({ summary: 'Get a single ticket log entry by ID' })
+  @ApiOkResponse({ type: TicketLog })
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ApiResponse<TicketLog>> {
     return this.service.findOne(id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTicketLogDto) {
-    return this.service.update(id, dto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
   }
 }

@@ -1,42 +1,60 @@
 import {
   Controller,
   Get,
-  Post,
-  Body,
   Patch,
-  Param,
   Delete,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+} from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { NotificationService } from './notification.service';
-import { CreateNotificationDto } from './dto/create-notification.dto';
-import { UpdateNotificationDto } from './dto/update-notification.dto';
+import { QueryNotificationsDto } from './dto/query-notifications.dto';
+import { Notification } from './entities/notification.entity';
 
+@ApiTags('notifications')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('notifications')
-export class NotificationController {
-  constructor(private readonly service: NotificationService) {}
-
-  @Post()
-  create(@Body() dto: CreateNotificationDto) {
-    return this.service.create(dto);
-  }
+export class NotificationsController {
+  constructor(private readonly notificationsService: NotificationService) {}
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  @ApiOperation({ summary: "List current user's notifications" })
+  @ApiOkResponse({ type: [Notification] })
+  findAll(@Req() req, @Query() query: QueryNotificationsDto) {
+    return this.notificationsService.findAllForUser(req.user.id, query);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @Patch(':id/read')
+  @ApiOperation({ summary: 'Mark a notification as read' })
+  @ApiParam({ name: 'id', description: 'Notification ID (UUID)' })
+  @ApiOkResponse({ type: Notification })
+  markAsRead(@Req() req, @Param('id') id: string) {
+    return this.notificationsService.markAsRead(req.user.id, id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateNotificationDto) {
-    return this.service.update(id, dto);
+  @Patch('read-all')
+  @ApiOperation({ summary: "Mark all of current user's notifications as read" })
+  markAllAsRead(@Req() req) {
+    return this.notificationsService.markAllAsRead(req.user.id);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a notification' })
+  @ApiParam({ name: 'id', description: 'Notification ID (UUID)' })
+  remove(@Req() req, @Param('id') id: string) {
+    return this.notificationsService.remove(req.user.id, id);
   }
 }

@@ -12,14 +12,19 @@ const typeorm_1 = require("@nestjs/typeorm");
 const chat_session_entity_1 = require("./entities/chat-session.entity");
 const chat_session_service_1 = require("./chat-session.service");
 const chat_session_controller_1 = require("./chat-session.controller");
+const chat_message_module_1 = require("../chat-messages/chat-message.module");
+const chat_gateway_1 = require("./chat.gateway");
 let ChatSessionModule = class ChatSessionModule {
 };
 exports.ChatSessionModule = ChatSessionModule;
 exports.ChatSessionModule = ChatSessionModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([chat_session_entity_1.ChatSession])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([chat_session_entity_1.ChatSession]),
+            chat_message_module_1.ChatMessageModule,
+        ],
         controllers: [chat_session_controller_1.ChatSessionController],
-        providers: [chat_session_service_1.ChatSessionService],
+        providers: [chat_session_service_1.ChatSessionService, chat_gateway_1.ChatGateway],
         exports: [chat_session_service_1.ChatSessionService],
     })
 ], ChatSessionModule);

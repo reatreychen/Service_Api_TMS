@@ -17,7 +17,7 @@ import { TicketAssignment } from './entities/ticket-assignment.entity';
 import {TicketAssignmentService} from "./ticket-assignment.service";
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 
-@ApiTags('ticket-assignments')
+@ApiTags('Ticket-assignments')
 @Controller('ticket-assignments')
 export class TicketAssignmentsController {
   constructor(private readonly assignmentsService: TicketAssignmentService) {}

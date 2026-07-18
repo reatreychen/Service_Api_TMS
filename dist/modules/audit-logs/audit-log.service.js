@@ -17,32 +17,45 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const audit_log_entity_1 = require("./entities/audit-log.entity");
+const response_helper_1 = require("../../comon/helpers/response.helper");
 let AuditLogService = class AuditLogService {
     constructor(repo) {
         this.repo = repo;
     }
-    create(dto) {
-        const entity = this.repo.create(dto);
-        return this.repo.save(entity);
+    async create(data) {
+        const entity = this.repo.create(data);
+        return await this.repo.save(entity);
     }
-    findAll() {
-        return this.repo.find();
+    async findAll(query) {
+        const qb = this.repo.createQueryBuilder('audit');
+        if (query.user_id) {
+            qb.andWhere('audit.user_id = :userId', { userId: query.user_id });
+        }
+        if (query.entity) {
+            qb.andWhere('audit.entity = :entity', { entity: query.entity });
+        }
+        if (query.entity_id) {
+            qb.andWhere('audit.entity_id = :entityId', { entityId: query.entity_id });
+        }
+        if (query.action) {
+            qb.andWhere('audit.action = :action', { action: query.action });
+        }
+        if (query.date_from) {
+            qb.andWhere('audit.created_at >= :dateFrom', { dateFrom: query.date_from });
+        }
+        if (query.date_to) {
+            qb.andWhere('audit.created_at <= :dateTo', { dateTo: query.date_to });
+        }
+        qb.orderBy('audit.created_at', 'DESC');
+        const logs = await qb.getMany();
+        return response_helper_1.ResponseHelper.success('Audit logs retrieved successfully', logs);
     }
     async findOne(id) {
         const entity = await this.repo.findOne({ where: { id } });
         if (!entity) {
             throw new common_1.NotFoundException(`AuditLog with id ${id} not found`);
         }
-        return entity;
-    }
-    async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
-    }
-    async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        return response_helper_1.ResponseHelper.success('Audit log retrieved successfully', entity);
     }
 };
 exports.AuditLogService = AuditLogService;

@@ -40,6 +40,10 @@ export class TicketAttachment {
   @Column({ name: 'file_url', type: 'text' })
   fileUrl: string;
 
+  @ApiProperty({ description: 'Cloudinary public_id used for file deletion' })
+  @Column({ name: 'cloudinary_public_id', nullable: true })
+  cloudinaryPublicId: string;
+
   @ApiProperty()
   @Column({ name: 'uploaded_by' })
   uploadedById: string;

@@ -14,9 +14,11 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TicketLogController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
 const ticket_log_service_1 = require("./ticket-log.service");
 const create_ticket_log_dto_1 = require("./dto/create-ticket-log.dto");
-const update_ticket_log_dto_1 = require("./dto/update-ticket-log.dto");
+const query_ticket_log_dto_1 = require("./dto/query-ticket-log.dto");
+const ticket_log_entity_1 = require("./entities/ticket-log.entity");
 let TicketLogController = class TicketLogController {
     constructor(service) {
         this.service = service;
@@ -24,56 +26,55 @@ let TicketLogController = class TicketLogController {
     create(dto) {
         return this.service.create(dto);
     }
-    findAll() {
-        return this.service.findAll();
+    findAll(query) {
+        return this.service.findAll(query);
+    }
+    findByTicket(ticketId) {
+        return this.service.findByTicket(ticketId);
     }
     findOne(id) {
         return this.service.findOne(id);
-    }
-    update(id, dto) {
-        return this.service.update(id, dto);
-    }
-    remove(id) {
-        return this.service.remove(id);
     }
 };
 exports.TicketLogController = TicketLogController;
 __decorate([
     (0, common_1.Post)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Record an audit log entry for a ticket' }),
+    (0, swagger_1.ApiCreatedResponse)({ type: ticket_log_entity_1.TicketLog }),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [create_ticket_log_dto_1.CreateTicketLogDto]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], TicketLogController.prototype, "create", null);
 __decorate([
     (0, common_1.Get)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List all ticket logs, optionally filtered by ticketId, actorId, or action' }),
+    (0, swagger_1.ApiOkResponse)({ type: [ticket_log_entity_1.TicketLog] }),
+    __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
-    __metadata("design:returntype", void 0)
+    __metadata("design:paramtypes", [query_ticket_log_dto_1.QueryTicketLogDto]),
+    __metadata("design:returntype", Promise)
 ], TicketLogController.prototype, "findAll", null);
 __decorate([
+    (0, common_1.Get)('ticket/:ticketId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get full chronological audit trail for a specific ticket' }),
+    (0, swagger_1.ApiOkResponse)({ type: [ticket_log_entity_1.TicketLog] }),
+    __param(0, (0, common_1.Param)('ticketId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], TicketLogController.prototype, "findByTicket", null);
+__decorate([
     (0, common_1.Get)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Get a single ticket log entry by ID' }),
+    (0, swagger_1.ApiOkResponse)({ type: ticket_log_entity_1.TicketLog }),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], TicketLogController.prototype, "findOne", null);
-__decorate([
-    (0, common_1.Patch)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_ticket_log_dto_1.UpdateTicketLogDto]),
-    __metadata("design:returntype", void 0)
-], TicketLogController.prototype, "update", null);
-__decorate([
-    (0, common_1.Delete)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
-], TicketLogController.prototype, "remove", null);
 exports.TicketLogController = TicketLogController = __decorate([
+    (0, swagger_1.ApiTags)('Ticket-logs'),
     (0, common_1.Controller)('ticket-logs'),
     __metadata("design:paramtypes", [ticket_log_service_1.TicketLogService])
 ], TicketLogController);

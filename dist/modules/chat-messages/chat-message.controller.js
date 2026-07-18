@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ChatMessageController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
 const chat_message_service_1 = require("./chat-message.service");
 const create_chat_message_dto_1 = require("./dto/create-chat-message.dto");
 const update_chat_message_dto_1 = require("./dto/update-chat-message.dto");
@@ -40,6 +41,7 @@ let ChatMessageController = class ChatMessageController {
 exports.ChatMessageController = ChatMessageController;
 __decorate([
     (0, common_1.Post)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Create a standalone chat message' }),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [create_chat_message_dto_1.CreateChatMessageDto]),
@@ -47,20 +49,25 @@ __decorate([
 ], ChatMessageController.prototype, "create", null);
 __decorate([
     (0, common_1.Get)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List all chat messages globally' }),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], ChatMessageController.prototype, "findAll", null);
 __decorate([
     (0, common_1.Get)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Get a specific chat message by ID' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Chat Message ID (UUID)' }),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], ChatMessageController.prototype, "findOne", null);
 __decorate([
     (0, common_1.Patch)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Update a chat message' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Chat Message ID (UUID)' }),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, update_chat_message_dto_1.UpdateChatMessageDto]),
@@ -68,12 +75,15 @@ __decorate([
 ], ChatMessageController.prototype, "update", null);
 __decorate([
     (0, common_1.Delete)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Delete a chat message' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Chat Message ID (UUID)' }),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], ChatMessageController.prototype, "remove", null);
 exports.ChatMessageController = ChatMessageController = __decorate([
+    (0, swagger_1.ApiTags)('Chat-messages (Standalone)'),
     (0, common_1.Controller)('chat-messages'),
     __metadata("design:paramtypes", [chat_message_service_1.ChatMessageService])
 ], ChatMessageController);

@@ -12,69 +12,106 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TicketAssignmentController = void 0;
+exports.TicketAssignmentsController = void 0;
 const common_1 = require("@nestjs/common");
-const ticket_assignment_service_1 = require("./ticket-assignment.service");
+const swagger_1 = require("@nestjs/swagger");
 const create_ticket_assignment_dto_1 = require("./dto/create-ticket-assignment.dto");
-const update_ticket_assignment_dto_1 = require("./dto/update-ticket-assignment.dto");
-let TicketAssignmentController = class TicketAssignmentController {
-    constructor(service) {
-        this.service = service;
+const query_ticket_assignment_dto_1 = require("./dto/query-ticket-assignment.dto");
+const ticket_assignment_entity_1 = require("./entities/ticket-assignment.entity");
+const ticket_assignment_service_1 = require("./ticket-assignment.service");
+let TicketAssignmentsController = class TicketAssignmentsController {
+    constructor(assignmentsService) {
+        this.assignmentsService = assignmentsService;
     }
     create(dto) {
-        return this.service.create(dto);
+        return this.assignmentsService.create(dto);
     }
-    findAll() {
-        return this.service.findAll();
+    findAll(query) {
+        return this.assignmentsService.findAll(query);
+    }
+    findByTicket(ticketId) {
+        return this.assignmentsService.findByTicket(ticketId);
+    }
+    getCurrentAssignment(ticketId) {
+        return this.assignmentsService.getCurrentAssignment(ticketId);
+    }
+    findByAssignedTo(userId) {
+        return this.assignmentsService.findByAssignedTo(userId);
     }
     findOne(id) {
-        return this.service.findOne(id);
-    }
-    update(id, dto) {
-        return this.service.update(id, dto);
+        return this.assignmentsService.findOne(id);
     }
     remove(id) {
-        return this.service.remove(id);
+        return this.assignmentsService.remove(id);
     }
 };
-exports.TicketAssignmentController = TicketAssignmentController;
+exports.TicketAssignmentsController = TicketAssignmentsController;
 __decorate([
     (0, common_1.Post)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Assign a ticket to a user' }),
+    (0, swagger_1.ApiCreatedResponse)({ type: ticket_assignment_entity_1.TicketAssignment }),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [create_ticket_assignment_dto_1.CreateTicketAssignmentDto]),
-    __metadata("design:returntype", void 0)
-], TicketAssignmentController.prototype, "create", null);
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "create", null);
 __decorate([
     (0, common_1.Get)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List assignments, optionally filtered' }),
+    (0, swagger_1.ApiOkResponse)({ type: [ticket_assignment_entity_1.TicketAssignment] }),
+    __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
-    __metadata("design:returntype", void 0)
-], TicketAssignmentController.prototype, "findAll", null);
+    __metadata("design:paramtypes", [query_ticket_assignment_dto_1.QueryTicketAssignmentDto]),
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "findAll", null);
+__decorate([
+    (0, common_1.Get)('ticket/:ticketId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get full assignment history for a ticket' }),
+    (0, swagger_1.ApiOkResponse)({ type: [ticket_assignment_entity_1.TicketAssignment] }),
+    __param(0, (0, common_1.Param)('ticketId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "findByTicket", null);
+__decorate([
+    (0, common_1.Get)('ticket/:ticketId/current'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get the current (most recent) assignee for a ticket' }),
+    (0, swagger_1.ApiOkResponse)({ type: ticket_assignment_entity_1.TicketAssignment }),
+    __param(0, (0, common_1.Param)('ticketId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "getCurrentAssignment", null);
+__decorate([
+    (0, common_1.Get)('user/:userId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get all assignments currently held by a user' }),
+    (0, swagger_1.ApiOkResponse)({ type: [ticket_assignment_entity_1.TicketAssignment] }),
+    __param(0, (0, common_1.Param)('userId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "findByAssignedTo", null);
 __decorate([
     (0, common_1.Get)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Get a single assignment record' }),
+    (0, swagger_1.ApiOkResponse)({ type: ticket_assignment_entity_1.TicketAssignment }),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
-], TicketAssignmentController.prototype, "findOne", null);
-__decorate([
-    (0, common_1.Patch)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_ticket_assignment_dto_1.UpdateTicketAssignmentDto]),
-    __metadata("design:returntype", void 0)
-], TicketAssignmentController.prototype, "update", null);
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "findOne", null);
 __decorate([
     (0, common_1.Delete)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, swagger_1.ApiOperation)({ summary: 'Delete an assignment record' }),
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
-], TicketAssignmentController.prototype, "remove", null);
-exports.TicketAssignmentController = TicketAssignmentController = __decorate([
+    __metadata("design:returntype", Promise)
+], TicketAssignmentsController.prototype, "remove", null);
+exports.TicketAssignmentsController = TicketAssignmentsController = __decorate([
+    (0, swagger_1.ApiTags)('Ticket-assignments'),
     (0, common_1.Controller)('ticket-assignments'),
     __metadata("design:paramtypes", [ticket_assignment_service_1.TicketAssignmentService])
-], TicketAssignmentController);
+], TicketAssignmentsController);
 //# sourceMappingURL=ticket-assignment.controller.js.map

@@ -117,8 +117,4 @@ export class TicketAssignmentService {
       throw new NotFoundException(`Ticket assignment ${id} not found`);
     }
   }
-
-  async update(id: string, dto: UpdateTicketAssignmentDto) {
-
-  }
 }

@@ -12,12 +12,16 @@ const typeorm_1 = require("@nestjs/typeorm");
 const ticket_attachment_entity_1 = require("./entities/ticket-attachment.entity");
 const ticket_attachment_service_1 = require("./ticket-attachment.service");
 const ticket_attachment_controller_1 = require("./ticket-attachment.controller");
+const cloudinary_module_1 = require("../../cloudinary/cloudinary.module");
 let TicketAttachmentModule = class TicketAttachmentModule {
 };
 exports.TicketAttachmentModule = TicketAttachmentModule;
 exports.TicketAttachmentModule = TicketAttachmentModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([ticket_attachment_entity_1.TicketAttachment])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([ticket_attachment_entity_1.TicketAttachment]),
+            cloudinary_module_1.CloudinaryModule,
+        ],
         controllers: [ticket_attachment_controller_1.TicketAttachmentController],
         providers: [ticket_attachment_service_1.TicketAttachmentService],
         exports: [ticket_attachment_service_1.TicketAttachmentService],

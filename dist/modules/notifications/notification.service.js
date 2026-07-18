@@ -17,38 +17,85 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const notification_entity_1 = require("./entities/notification.entity");
+const notifications_gateway_1 = require("./notifications.gateway");
+const response_helper_1 = require("../../comon/helpers/response.helper");
 let NotificationService = class NotificationService {
-    constructor(repo) {
-        this.repo = repo;
+    constructor(notificationRepo, gateway) {
+        this.notificationRepo = notificationRepo;
+        this.gateway = gateway;
     }
-    create(dto) {
-        const entity = this.repo.create(dto);
-        return this.repo.save(entity);
-    }
-    findAll() {
-        return this.repo.find();
-    }
-    async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
-        if (!entity) {
-            throw new common_1.NotFoundException(`Notification with id ${id} not found`);
+    async findAllForUser(userId, query) {
+        const { isRead, page = 1, limit = 20 } = query;
+        const qb = this.notificationRepo
+            .createQueryBuilder('n')
+            .where('n.user_id = :userId', { userId })
+            .orderBy('n.created_at', 'DESC')
+            .skip((page - 1) * limit)
+            .take(limit);
+        if (isRead !== undefined) {
+            qb.andWhere('n.is_read = :isRead', { isRead });
         }
-        return entity;
+        const [items, total] = await qb.getManyAndCount();
+        return {
+            items,
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        };
     }
-    async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
+    async markAsRead(userId, id) {
+        const notification = await this.findOwned(userId, id);
+        if (!notification.isRead) {
+            notification.isRead = true;
+            await this.notificationRepo.save(notification);
+            this.gateway.pushReadUpdate(userId, id);
+        }
+        return notification;
     }
-    async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+    async markAllAsRead(userId) {
+        const result = await this.notificationRepo
+            .createQueryBuilder()
+            .update(notification_entity_1.Notification)
+            .set({ isRead: true })
+            .where('user_id = :userId AND is_read = false', { userId })
+            .execute();
+        if (result.affected) {
+            this.gateway.pushReadAllUpdate(userId);
+        }
+        return { updated: result.affected ?? 0 };
+    }
+    async remove(userId, id) {
+        const notification = await this.findOwned(userId, id);
+        await this.notificationRepo.remove(notification);
+        this.gateway.pushDeleteUpdate(userId, id);
+    }
+    async create(dto) {
+        const notification = this.notificationRepo.create(dto);
+        const saved = await this.notificationRepo.save(notification);
+        this.gateway.pushToUser(dto.userId, saved);
+        return response_helper_1.ResponseHelper.success('Chat session created successfully', saved);
+    }
+    async findOwned(userId, id) {
+        const notification = await this.notificationRepo.findOne({
+            where: { id },
+        });
+        if (!notification) {
+            throw new common_1.NotFoundException('Notification not found');
+        }
+        if (notification.userId !== userId) {
+            throw new common_1.ForbiddenException('Not your notification');
+        }
+        return notification;
     }
 };
 exports.NotificationService = NotificationService;
 exports.NotificationService = NotificationService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(notification_entity_1.Notification)),
-    __metadata("design:paramtypes", [typeorm_2.Repository])
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        notifications_gateway_1.NotificationsGateway])
 ], NotificationService);
 //# sourceMappingURL=notification.service.js.map

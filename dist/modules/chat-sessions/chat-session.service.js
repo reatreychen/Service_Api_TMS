@@ -17,32 +17,61 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const chat_session_entity_1 = require("./entities/chat-session.entity");
+const response_helper_1 = require("../../comon/helpers/response.helper");
 let ChatSessionService = class ChatSessionService {
     constructor(repo) {
         this.repo = repo;
     }
-    create(dto) {
+    async create(dto) {
         const entity = this.repo.create(dto);
-        return this.repo.save(entity);
+        const saved = await this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Chat session created successfully', saved);
     }
-    findAll() {
-        return this.repo.find();
+    async findAll(query) {
+        const where = {};
+        if (query.agentId)
+            where.agentId = query.agentId;
+        if (query.customerId)
+            where.customerId = query.customerId;
+        if (query.active)
+            where.endedAt = (0, typeorm_2.IsNull)();
+        const sessions = await this.repo.find({
+            where,
+            relations: ['customer', 'agent'],
+            order: { startedAt: 'DESC' },
+        });
+        return response_helper_1.ResponseHelper.success('Sessions fetched successfully', sessions);
     }
     async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
+        const entity = await this.repo.findOne({
+            where: { id },
+            relations: ['customer', 'agent'],
+        });
         if (!entity) {
             throw new common_1.NotFoundException(`ChatSession with id ${id} not found`);
         }
-        return entity;
+        return response_helper_1.ResponseHelper.success('Session fetched successfully', entity);
     }
     async update(id, dto) {
-        const entity = await this.findOne(id);
+        const res = await this.findOne(id);
+        const entity = res.data;
         Object.assign(entity, dto);
-        return this.repo.save(entity);
+        const updated = await this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Session updated successfully', updated);
+    }
+    async endSession(id) {
+        const res = await this.findOne(id);
+        const entity = res.data;
+        if (!entity.endedAt) {
+            entity.endedAt = new Date();
+            await this.repo.save(entity);
+        }
+        return response_helper_1.ResponseHelper.success('Session ended successfully', entity);
     }
     async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        const res = await this.findOne(id);
+        const entity = res.data;
+        await this.repo.remove(entity);
     }
 };
 exports.ChatSessionService = ChatSessionService;

@@ -43,7 +43,7 @@ __decorate([
     __metadata("design:type", Boolean)
 ], CreateKnowledgeBaseArticleDto.prototype, "published", void 0);
 __decorate([
-    (0, class_validator_1.IsNotEmpty)(),
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsUUID)(),
     __metadata("design:type", String)
 ], CreateKnowledgeBaseArticleDto.prototype, "createdBy", void 0);

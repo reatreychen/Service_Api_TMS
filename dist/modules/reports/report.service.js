@@ -17,32 +17,53 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const report_entity_1 = require("./entities/report.entity");
+const response_helper_1 = require("../../comon/helpers/response.helper");
+const enum_1 = require("../../comon/enum");
 let ReportService = class ReportService {
     constructor(repo) {
         this.repo = repo;
     }
-    create(dto) {
-        const entity = this.repo.create(dto);
-        return this.repo.save(entity);
+    async create(dto) {
+        const { generatedById, ...rest } = dto;
+        const entity = this.repo.create({
+            ...rest,
+            generatedById: generatedById,
+        });
+        const saved = await this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Report generated successfully', saved);
     }
-    findAll() {
-        return this.repo.find();
+    async findAll() {
+        const reports = await this.repo.find({ order: { createdAt: 'DESC' } });
+        return response_helper_1.ResponseHelper.success('Reports retrieved successfully', reports);
     }
     async findOne(id) {
         const entity = await this.repo.findOne({ where: { id } });
         if (!entity) {
             throw new common_1.NotFoundException(`Report with id ${id} not found`);
         }
-        return entity;
+        return response_helper_1.ResponseHelper.success('Report retrieved successfully', entity);
     }
-    async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
-    }
-    async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+    async download(id) {
+        const report = await this.repo.findOne({ where: { id } });
+        if (!report) {
+            throw new common_1.NotFoundException(`Report with id ${id} not found`);
+        }
+        let fileContent = '';
+        let mimeType = 'text/plain';
+        if (report.exportFormat === enum_1.ReportExportFormat.CSV) {
+            fileContent = 'col1,col2\nval1,val2';
+            mimeType = 'text/csv';
+        }
+        else if (report.exportFormat === enum_1.ReportExportFormat.PDF) {
+            fileContent = '%PDF-1.4\n...mock pdf...';
+            mimeType = 'application/pdf';
+        }
+        const buffer = Buffer.from(fileContent, 'utf-8');
+        return {
+            buffer,
+            mimeType,
+            fileName: `report_${report.id}.${report.exportFormat.toLowerCase()}`
+        };
     }
 };
 exports.ReportService = ReportService;

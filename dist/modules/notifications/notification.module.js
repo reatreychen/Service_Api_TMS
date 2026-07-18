@@ -6,21 +6,28 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NotificationModule = void 0;
+exports.NotificationsModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
+const jwt_1 = require("@nestjs/jwt");
 const notification_entity_1 = require("./entities/notification.entity");
-const notification_service_1 = require("./notification.service");
+const notifications_gateway_1 = require("./notifications.gateway");
 const notification_controller_1 = require("./notification.controller");
-let NotificationModule = class NotificationModule {
+const notification_service_1 = require("./notification.service");
+let NotificationsModule = class NotificationsModule {
 };
-exports.NotificationModule = NotificationModule;
-exports.NotificationModule = NotificationModule = __decorate([
+exports.NotificationsModule = NotificationsModule;
+exports.NotificationsModule = NotificationsModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([notification_entity_1.Notification])],
-        controllers: [notification_controller_1.NotificationController],
-        providers: [notification_service_1.NotificationService],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([notification_entity_1.Notification]),
+            jwt_1.JwtModule.register({
+                secret: process.env.JWT_SECRET,
+            }),
+        ],
+        controllers: [notification_controller_1.NotificationsController],
+        providers: [notification_service_1.NotificationService, notifications_gateway_1.NotificationsGateway],
         exports: [notification_service_1.NotificationService],
     })
-], NotificationModule);
+], NotificationsModule);
 //# sourceMappingURL=notification.module.js.map

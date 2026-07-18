@@ -12,69 +12,76 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NotificationController = void 0;
+exports.NotificationsController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
+const jwt_auth_guard_1 = require("../auth/guards/jwt-auth.guard");
 const notification_service_1 = require("./notification.service");
-const create_notification_dto_1 = require("./dto/create-notification.dto");
-const update_notification_dto_1 = require("./dto/update-notification.dto");
-let NotificationController = class NotificationController {
-    constructor(service) {
-        this.service = service;
+const query_notifications_dto_1 = require("./dto/query-notifications.dto");
+const notification_entity_1 = require("./entities/notification.entity");
+let NotificationsController = class NotificationsController {
+    constructor(notificationsService) {
+        this.notificationsService = notificationsService;
     }
-    create(dto) {
-        return this.service.create(dto);
+    findAll(req, query) {
+        return this.notificationsService.findAllForUser(req.user.id, query);
     }
-    findAll() {
-        return this.service.findAll();
+    markAsRead(req, id) {
+        return this.notificationsService.markAsRead(req.user.id, id);
     }
-    findOne(id) {
-        return this.service.findOne(id);
+    markAllAsRead(req) {
+        return this.notificationsService.markAllAsRead(req.user.id);
     }
-    update(id, dto) {
-        return this.service.update(id, dto);
-    }
-    remove(id) {
-        return this.service.remove(id);
+    remove(req, id) {
+        return this.notificationsService.remove(req.user.id, id);
     }
 };
-exports.NotificationController = NotificationController;
-__decorate([
-    (0, common_1.Post)(),
-    __param(0, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_notification_dto_1.CreateNotificationDto]),
-    __metadata("design:returntype", void 0)
-], NotificationController.prototype, "create", null);
+exports.NotificationsController = NotificationsController;
 __decorate([
     (0, common_1.Get)(),
+    (0, swagger_1.ApiOperation)({ summary: "List current user's notifications" }),
+    (0, swagger_1.ApiOkResponse)({ type: [notification_entity_1.Notification] }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [Object, query_notifications_dto_1.QueryNotificationsDto]),
     __metadata("design:returntype", void 0)
-], NotificationController.prototype, "findAll", null);
+], NotificationsController.prototype, "findAll", null);
 __decorate([
-    (0, common_1.Get)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Patch)(':id/read'),
+    (0, swagger_1.ApiOperation)({ summary: 'Mark a notification as read' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Notification ID (UUID)' }),
+    (0, swagger_1.ApiOkResponse)({ type: notification_entity_1.Notification }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
-], NotificationController.prototype, "findOne", null);
+], NotificationsController.prototype, "markAsRead", null);
 __decorate([
-    (0, common_1.Patch)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Body)()),
+    (0, common_1.Patch)('read-all'),
+    (0, swagger_1.ApiOperation)({ summary: "Mark all of current user's notifications as read" }),
+    __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_notification_dto_1.UpdateNotificationDto]),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
-], NotificationController.prototype, "update", null);
+], NotificationsController.prototype, "markAllAsRead", null);
 __decorate([
     (0, common_1.Delete)(':id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    (0, swagger_1.ApiOperation)({ summary: 'Delete a notification' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Notification ID (UUID)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
-], NotificationController.prototype, "remove", null);
-exports.NotificationController = NotificationController = __decorate([
+], NotificationsController.prototype, "remove", null);
+exports.NotificationsController = NotificationsController = __decorate([
+    (0, swagger_1.ApiTags)('notifications'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.Controller)('notifications'),
     __metadata("design:paramtypes", [notification_service_1.NotificationService])
-], NotificationController);
+], NotificationsController);
 //# sourceMappingURL=notification.controller.js.map

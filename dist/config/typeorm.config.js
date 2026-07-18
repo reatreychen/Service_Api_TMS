@@ -20,12 +20,12 @@ const notification_entity_1 = require("../modules/notifications/entities/notific
 const report_entity_1 = require("../modules/reports/entities/report.entity");
 function typeOrmConfig() {
     return {
-        type: 'postgres',
-        host: process.env.DB_HOST ?? 'localhost',
-        port: parseInt(process.env.DB_PORT ?? '5431', 10),
-        username: process.env.DB_USER ?? 'postgres',
-        password: process.env.DB_PASSWORD ?? 'root',
-        database: process.env.DB_NAME ?? 'db_tms',
+        type: "postgres",
+        host: process.env.DB_HOST ?? "localhost",
+        port: parseInt(process.env.DB_PORT ?? "5431", 10),
+        username: process.env.DB_USER ?? "postgres",
+        password: process.env.DB_PASSWORD ?? "root",
+        database: process.env.DB_NAME ?? "db_tms",
         autoLoadEntities: true,
         entities: [
             user_entity_1.User,
@@ -46,8 +46,8 @@ function typeOrmConfig() {
             report_entity_1.Report,
             audit_log_entity_1.AuditLog,
         ],
-        synchronize: process.env.DB_SYNC === 'true',
-        logging: process.env.DB_LOGGING === 'true',
+        synchronize: process.env.DB_SYNC === "true",
+        logging: process.env.DB_LOGGING === "true",
     };
 }
 //# sourceMappingURL=typeorm.config.js.map

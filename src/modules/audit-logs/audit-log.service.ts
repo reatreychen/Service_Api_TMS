@@ -2,8 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
-import { CreateAuditLogDto } from './dto/create-audit-log.dto';
-import { UpdateAuditLogDto } from './dto/update-audit-log.dto';
+import { ResponseHelper } from '../../comon/helpers/response.helper';
+import { QueryAuditLogDto } from './dto/query-audit-log.dto';
 
 @Injectable()
 export class AuditLogService {
@@ -12,13 +12,38 @@ export class AuditLogService {
     private readonly repo: Repository<AuditLog>,
   ) {}
 
-  create(dto: CreateAuditLogDto) {
-    const entity = this.repo.create(dto as Partial<AuditLog>);
-    return this.repo.save(entity);
+  // Internal method to be called by other modules (not exposed in controller)
+  async create(data: Partial<AuditLog>) {
+    const entity = this.repo.create(data);
+    return await this.repo.save(entity);
   }
 
-  findAll() {
-    return this.repo.find();
+  async findAll(query: QueryAuditLogDto) {
+    const qb = this.repo.createQueryBuilder('audit');
+
+    if (query.user_id) {
+      qb.andWhere('audit.user_id = :userId', { userId: query.user_id });
+    }
+    if (query.entity) {
+      qb.andWhere('audit.entity = :entity', { entity: query.entity });
+    }
+    if (query.entity_id) {
+      qb.andWhere('audit.entity_id = :entityId', { entityId: query.entity_id });
+    }
+    if (query.action) {
+      qb.andWhere('audit.action = :action', { action: query.action });
+    }
+    if (query.date_from) {
+      qb.andWhere('audit.created_at >= :dateFrom', { dateFrom: query.date_from });
+    }
+    if (query.date_to) {
+      qb.andWhere('audit.created_at <= :dateTo', { dateTo: query.date_to });
+    }
+
+    qb.orderBy('audit.created_at', 'DESC');
+
+    const logs = await qb.getMany();
+    return ResponseHelper.success('Audit logs retrieved successfully', logs);
   }
 
   async findOne(id: string) {
@@ -26,17 +51,6 @@ export class AuditLogService {
     if (!entity) {
       throw new NotFoundException(`AuditLog with id ${id} not found`);
     }
-    return entity;
-  }
-
-  async update(id: string, dto: UpdateAuditLogDto) {
-    const entity = await this.findOne(id);
-    Object.assign(entity, dto);
-    return this.repo.save(entity);
-  }
-
-  async remove(id: string) {
-    const entity = await this.findOne(id);
-    return this.repo.remove(entity);
+    return ResponseHelper.success('Audit log retrieved successfully', entity);
   }
 }

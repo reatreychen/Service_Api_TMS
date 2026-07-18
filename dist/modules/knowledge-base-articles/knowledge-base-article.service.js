@@ -17,30 +17,64 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const knowledge_base_article_entity_1 = require("./entities/knowledge-base-article.entity");
+const response_helper_1 = require("../../comon/helpers/response.helper");
 let KnowledgeBaseArticleService = class KnowledgeBaseArticleService {
     constructor(repo) {
         this.repo = repo;
     }
-    create(dto) {
+    async create(dto) {
+        const { createdBy, ...rest } = dto;
+        const article = this.repo.create({
+            ...rest,
+            createdById: createdBy,
+        });
+        const saved = await this.repo.save(article);
+        return response_helper_1.ResponseHelper.success('Article created successfully', saved);
     }
-    findAll() {
-        return this.repo.find();
-    }
-    async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
-        if (!entity) {
-            throw new common_1.NotFoundException(`KnowledgeBaseArticle with id ${id} not found`);
+    async findAll(query) {
+        const where = { published: true };
+        if (query) {
+            where.title = (0, typeorm_2.ILike)(`%${query}%`);
         }
-        return entity;
+        const articles = await this.repo.find({ where, order: { createdAt: 'DESC' } });
+        return response_helper_1.ResponseHelper.success('Articles retrieved successfully', articles);
+    }
+    async findOneBySlug(slug) {
+        const article = await this.repo.findOne({ where: { slug } });
+        if (!article) {
+            throw new common_1.NotFoundException(`Article with slug ${slug} not found`);
+        }
+        return response_helper_1.ResponseHelper.success('Article retrieved successfully', article);
     }
     async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
+        const article = await this.repo.findOne({ where: { id } });
+        if (!article) {
+            throw new common_1.NotFoundException(`Article not found`);
+        }
+        const { createdBy, ...rest } = dto;
+        Object.assign(article, rest);
+        if (createdBy !== undefined) {
+            article.createdById = createdBy;
+        }
+        const updated = await this.repo.save(article);
+        return response_helper_1.ResponseHelper.success('Article updated successfully', updated);
+    }
+    async publish(id, published) {
+        const article = await this.repo.findOne({ where: { id } });
+        if (!article) {
+            throw new common_1.NotFoundException(`Article not found`);
+        }
+        article.published = published;
+        const updated = await this.repo.save(article);
+        return response_helper_1.ResponseHelper.success(`Article ${published ? 'published' : 'unpublished'} successfully`, updated);
     }
     async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        const article = await this.repo.findOne({ where: { id } });
+        if (!article) {
+            throw new common_1.NotFoundException(`Article not found`);
+        }
+        await this.repo.remove(article);
+        return response_helper_1.ResponseHelper.success('Article deleted successfully', null);
     }
 };
 exports.KnowledgeBaseArticleService = KnowledgeBaseArticleService;

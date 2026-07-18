@@ -12,13 +12,15 @@ const typeorm_1 = require("@nestjs/typeorm");
 const ticket_assignment_entity_1 = require("./entities/ticket-assignment.entity");
 const ticket_assignment_service_1 = require("./ticket-assignment.service");
 const ticket_assignment_controller_1 = require("./ticket-assignment.controller");
+const permission_module_1 = require("../permissions/permission.module");
 let TicketAssignmentModule = class TicketAssignmentModule {
 };
 exports.TicketAssignmentModule = TicketAssignmentModule;
 exports.TicketAssignmentModule = TicketAssignmentModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([ticket_assignment_entity_1.TicketAssignment])],
-        controllers: [ticket_assignment_controller_1.TicketAssignmentController],
+        imports: [typeorm_1.TypeOrmModule.forFeature([ticket_assignment_entity_1.TicketAssignment]),
+            permission_module_1.PermissionModule],
+        controllers: [ticket_assignment_controller_1.TicketAssignmentsController],
         providers: [ticket_assignment_service_1.TicketAssignmentService],
         exports: [ticket_assignment_service_1.TicketAssignmentService],
     })

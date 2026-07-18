@@ -14,66 +14,50 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuditLogController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
 const audit_log_service_1 = require("./audit-log.service");
-const create_audit_log_dto_1 = require("./dto/create-audit-log.dto");
-const update_audit_log_dto_1 = require("./dto/update-audit-log.dto");
+const query_audit_log_dto_1 = require("./dto/query-audit-log.dto");
+const jwt_auth_guard_1 = require("../auth/guards/jwt-auth.guard");
+const require_permission_guard_1 = require("../auth/guards/require-permission.guard");
+const Permissions_guard_1 = require("../auth/guards/Permissions.guard");
+const audit_log_entity_1 = require("./entities/audit-log.entity");
 let AuditLogController = class AuditLogController {
     constructor(service) {
         this.service = service;
     }
-    create(dto) {
-        return this.service.create(dto);
-    }
-    findAll() {
-        return this.service.findAll();
+    findAll(query) {
+        return this.service.findAll(query);
     }
     findOne(id) {
         return this.service.findOne(id);
     }
-    update(id, dto) {
-        return this.service.update(id, dto);
-    }
-    remove(id) {
-        return this.service.remove(id);
-    }
 };
 exports.AuditLogController = AuditLogController;
 __decorate([
-    (0, common_1.Post)(),
-    __param(0, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_audit_log_dto_1.CreateAuditLogDto]),
-    __metadata("design:returntype", void 0)
-], AuditLogController.prototype, "create", null);
-__decorate([
     (0, common_1.Get)(),
+    (0, require_permission_guard_1.RequirePermissions)('audit.view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List and filter audit logs' }),
+    (0, swagger_1.ApiOkResponse)({ description: 'List of audit logs', type: [audit_log_entity_1.AuditLog] }),
+    __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [query_audit_log_dto_1.QueryAuditLogDto]),
     __metadata("design:returntype", void 0)
 ], AuditLogController.prototype, "findAll", null);
 __decorate([
     (0, common_1.Get)(':id'),
+    (0, require_permission_guard_1.RequirePermissions)('audit.view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get a specific audit log detail' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Audit Log ID (UUID)' }),
+    (0, swagger_1.ApiOkResponse)({ description: 'Audit log details', type: audit_log_entity_1.AuditLog }),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], AuditLogController.prototype, "findOne", null);
-__decorate([
-    (0, common_1.Patch)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, update_audit_log_dto_1.UpdateAuditLogDto]),
-    __metadata("design:returntype", void 0)
-], AuditLogController.prototype, "update", null);
-__decorate([
-    (0, common_1.Delete)(':id'),
-    __param(0, (0, common_1.Param)('id')),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
-], AuditLogController.prototype, "remove", null);
 exports.AuditLogController = AuditLogController = __decorate([
+    (0, swagger_1.ApiTags)('audit-logs'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, Permissions_guard_1.PermissionsGuard),
     (0, common_1.Controller)('audit-logs'),
     __metadata("design:paramtypes", [audit_log_service_1.AuditLogService])
 ], AuditLogController);

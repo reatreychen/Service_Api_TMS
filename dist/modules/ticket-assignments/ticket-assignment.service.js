@@ -105,8 +105,6 @@ let TicketAssignmentService = TicketAssignmentService_1 = class TicketAssignment
             throw new common_1.NotFoundException(`Ticket assignment ${id} not found`);
         }
     }
-    async update(id, dto) {
-    }
 };
 exports.TicketAssignmentService = TicketAssignmentService;
 exports.TicketAssignmentService = TicketAssignmentService = TicketAssignmentService_1 = __decorate([

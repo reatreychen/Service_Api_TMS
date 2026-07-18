@@ -9,45 +9,23 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CreateNotificationDto = exports.CreateKnowledgeBaseArticleDto = void 0;
+exports.CreateNotificationDto = void 0;
 const class_validator_1 = require("class-validator");
-class CreateKnowledgeBaseArticleDto {
-}
-exports.CreateKnowledgeBaseArticleDto = CreateKnowledgeBaseArticleDto;
-__decorate([
-    (0, class_validator_1.IsNotEmpty)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateKnowledgeBaseArticleDto.prototype, "title", void 0);
-__decorate([
-    (0, class_validator_1.IsNotEmpty)(),
-    (0, class_validator_1.IsString)(),
-    (0, class_validator_1.Matches)(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-        message: 'slug must be lowercase, alphanumeric, and hyphen-separated (e.g. "how-to-reset-password")',
-    }),
-    __metadata("design:type", String)
-], CreateKnowledgeBaseArticleDto.prototype, "slug", void 0);
-__decorate([
-    (0, class_validator_1.IsNotEmpty)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateKnowledgeBaseArticleDto.prototype, "content", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateKnowledgeBaseArticleDto.prototype, "category", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsBoolean)(),
-    __metadata("design:type", Boolean)
-], CreateKnowledgeBaseArticleDto.prototype, "published", void 0);
-__decorate([
-    (0, class_validator_1.IsNotEmpty)(),
-    (0, class_validator_1.IsUUID)(),
-    __metadata("design:type", String)
-], CreateKnowledgeBaseArticleDto.prototype, "createdBy", void 0);
 class CreateNotificationDto {
 }
 exports.CreateNotificationDto = CreateNotificationDto;
+__decorate([
+    (0, class_validator_1.IsUUID)(),
+    __metadata("design:type", String)
+], CreateNotificationDto.prototype, "userId", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateNotificationDto.prototype, "title", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateNotificationDto.prototype, "body", void 0);
 //# sourceMappingURL=create-notification.dto.js.map

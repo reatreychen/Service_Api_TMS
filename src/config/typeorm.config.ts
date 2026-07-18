@@ -1,35 +1,35 @@
-import { TypeOrmModuleOptions } from '@nestjs/typeorm';
-import {User} from "../modules/users/entities/user.entity";
-import {Department} from "../modules/departments/entities/department.entity";
-import {Role} from "../modules/roles/entities/role.entity";
-import {Permission} from "../modules/permissions/entities/permission.entity";
-import {RolePermission} from "../modules/role-permissions/entities/role-permission.entity";
-import {Category} from "../modules/categories/entities/category.entity";
-import {Ticket} from "../modules/tickets/entities/ticket.entity";
-import {TicketComment} from "../modules/ticket-comments/entities/ticket-comment.entity";
-import {TicketLog} from "../modules/ticket-logs/entities/ticket-log.entity";
-import {TicketAssignment} from "../modules/ticket-assignments/entities/ticket-assignment.entity";
-import {TicketAttachment} from "../modules/ticket-attachments/entities/ticket-attachment.entity";
-import {ChatSession} from "../modules/chat-sessions/entities/chat-session.entity";
-import {ChatMessage} from "../modules/chat-messages/entities/chat-message.entity";
-import {KnowledgeBaseArticle} from "../modules/knowledge-base-articles/entities/knowledge-base-article.entity";
-import {AuditLog} from "../modules/audit-logs/entities/audit-log.entity";
-import { Notification } from '../modules/notifications/entities/notification.entity';
-import { Report } from '../modules/reports/entities/report.entity';
+import { TypeOrmModuleOptions } from "@nestjs/typeorm";
+import { User } from "../modules/users/entities/user.entity";
+import { Department } from "../modules/departments/entities/department.entity";
+import { Role } from "../modules/roles/entities/role.entity";
+import { Permission } from "../modules/permissions/entities/permission.entity";
+import { RolePermission } from "../modules/role-permissions/entities/role-permission.entity";
+import { Category } from "../modules/categories/entities/category.entity";
+import { Ticket } from "../modules/tickets/entities/ticket.entity";
+import { TicketComment } from "../modules/ticket-comments/entities/ticket-comment.entity";
+import { TicketLog } from "../modules/ticket-logs/entities/ticket-log.entity";
+import { TicketAssignment } from "../modules/ticket-assignments/entities/ticket-assignment.entity";
+import { TicketAttachment } from "../modules/ticket-attachments/entities/ticket-attachment.entity";
+import { ChatSession } from "../modules/chat-sessions/entities/chat-session.entity";
+import { ChatMessage } from "../modules/chat-messages/entities/chat-message.entity";
+import { KnowledgeBaseArticle } from "../modules/knowledge-base-articles/entities/knowledge-base-article.entity";
+import { AuditLog } from "../modules/audit-logs/entities/audit-log.entity";
+import { Notification } from "../modules/notifications/entities/notification.entity";
+import { Report } from "../modules/reports/entities/report.entity";
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
   return {
-    type: 'postgres',
-    host: process.env.DB_HOST ?? 'localhost',
-    port: parseInt(process.env.DB_PORT ?? '5431', 10),
-    username: process.env.DB_USER ?? 'postgres',
-    password: process.env.DB_PASSWORD ?? 'root',
-    database: process.env.DB_NAME ?? 'db_tms',
+    type: "postgres",
+    host: process.env.DB_HOST ?? "localhost",
+    port: parseInt(process.env.DB_PORT ?? "5431", 10),
+    username: process.env.DB_USER ?? "postgres",
+    password: process.env.DB_PASSWORD ?? "root",
+    database: process.env.DB_NAME ?? "db_tms",
     autoLoadEntities: true,
     entities: [
-        User,
-        Department,
-        Role,
+      User,
+      Department,
+      Role,
       Permission,
       RolePermission,
       Category,
@@ -45,7 +45,7 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
       Report,
       AuditLog,
     ],
-    synchronize: process.env.DB_SYNC === 'true',
-    logging: process.env.DB_LOGGING === 'true',
+    synchronize: process.env.DB_SYNC === "true",
+    logging: process.env.DB_LOGGING === "true",
   };
 }

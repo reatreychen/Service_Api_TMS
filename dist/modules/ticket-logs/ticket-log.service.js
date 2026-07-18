@@ -11,42 +11,70 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var TicketLogService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TicketLogService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const ticket_log_entity_1 = require("./entities/ticket-log.entity");
-let TicketLogService = class TicketLogService {
+const response_helper_1 = require("../../comon/helpers/response.helper");
+let TicketLogService = TicketLogService_1 = class TicketLogService {
     constructor(repo) {
         this.repo = repo;
+        this.logger = new common_1.Logger(TicketLogService_1.name);
     }
-    create(dto) {
+    async create(dto) {
         const entity = this.repo.create(dto);
-        return this.repo.save(entity);
+        try {
+            const saved = await this.repo.save(entity);
+            return response_helper_1.ResponseHelper.success('Ticket log recorded successfully', saved);
+        }
+        catch (error) {
+            this.logger.error(`Failed to record ticket log: ${error.message}`);
+            throw new common_1.BadRequestException('Could not record ticket log');
+        }
     }
-    findAll() {
-        return this.repo.find();
+    async findAll(query) {
+        const qb = this.repo.createQueryBuilder('log')
+            .leftJoinAndSelect('log.actor', 'actor')
+            .orderBy('log.createdAt', 'ASC');
+        if (query.ticketId) {
+            qb.andWhere('log.ticketId = :ticketId', { ticketId: query.ticketId });
+        }
+        if (query.actorId) {
+            qb.andWhere('log.actorId = :actorId', { actorId: query.actorId });
+        }
+        if (query.action) {
+            qb.andWhere('log.action = :action', { action: query.action });
+        }
+        const [data, total] = await qb.getManyAndCount();
+        return response_helper_1.ResponseHelper.success('Ticket logs fetched successfully', {
+            data,
+            meta: { total },
+        });
+    }
+    async findByTicket(ticketId) {
+        const logs = await this.repo.find({
+            where: { ticketId },
+            relations: ['actor'],
+            order: { createdAt: 'ASC' },
+        });
+        return response_helper_1.ResponseHelper.success('Ticket audit trail fetched successfully', logs);
     }
     async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
+        const entity = await this.repo.findOne({
+            where: { id },
+            relations: ['actor', 'ticket'],
+        });
         if (!entity) {
-            throw new common_1.NotFoundException(`TicketLog with id ${id} not found`);
+            throw new common_1.NotFoundException(`Ticket log ${id} not found`);
         }
-        return entity;
-    }
-    async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
-    }
-    async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        return response_helper_1.ResponseHelper.success('Ticket log fetched successfully', entity);
     }
 };
 exports.TicketLogService = TicketLogService;
-exports.TicketLogService = TicketLogService = __decorate([
+exports.TicketLogService = TicketLogService = TicketLogService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(ticket_log_entity_1.TicketLog)),
     __metadata("design:paramtypes", [typeorm_2.Repository])

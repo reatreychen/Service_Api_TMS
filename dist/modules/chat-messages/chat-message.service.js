@@ -17,32 +17,46 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const chat_message_entity_1 = require("./entities/chat-message.entity");
+const response_helper_1 = require("../../comon/helpers/response.helper");
 let ChatMessageService = class ChatMessageService {
     constructor(repo) {
         this.repo = repo;
     }
-    create(dto) {
+    async create(dto) {
         const entity = this.repo.create(dto);
-        return this.repo.save(entity);
+        const saved = await this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Message created successfully', saved);
     }
-    findAll() {
-        return this.repo.find();
+    async findBySessionId(sessionId) {
+        const messages = await this.repo.find({
+            where: { sessionId },
+            relations: ['sender'],
+            order: { createdAt: 'ASC' },
+        });
+        return response_helper_1.ResponseHelper.success('Messages fetched successfully', messages);
+    }
+    async findAll() {
+        const messages = await this.repo.find();
+        return response_helper_1.ResponseHelper.success('Messages fetched successfully', messages);
     }
     async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
+        const entity = await this.repo.findOne({ where: { id }, relations: ['sender'] });
         if (!entity) {
             throw new common_1.NotFoundException(`ChatMessage with id ${id} not found`);
         }
-        return entity;
+        return response_helper_1.ResponseHelper.success('Message fetched successfully', entity);
     }
     async update(id, dto) {
-        const entity = await this.findOne(id);
+        const res = await this.findOne(id);
+        const entity = res.data;
         Object.assign(entity, dto);
-        return this.repo.save(entity);
+        const updated = await this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Message updated successfully', updated);
     }
     async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        const res = await this.findOne(id);
+        const entity = res.data;
+        await this.repo.remove(entity);
     }
 };
 exports.ChatMessageService = ChatMessageService;

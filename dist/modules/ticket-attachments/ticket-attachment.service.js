@@ -11,42 +11,93 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var TicketAttachmentService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TicketAttachmentService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const ticket_attachment_entity_1 = require("./entities/ticket-attachment.entity");
-let TicketAttachmentService = class TicketAttachmentService {
-    constructor(repo) {
+const cloudinary_service_1 = require("../../cloudinary/cloudinary.service");
+const response_helper_1 = require("../../comon/helpers/response.helper");
+let TicketAttachmentService = TicketAttachmentService_1 = class TicketAttachmentService {
+    constructor(repo, cloudinaryService) {
         this.repo = repo;
+        this.cloudinaryService = cloudinaryService;
+        this.logger = new common_1.Logger(TicketAttachmentService_1.name);
     }
-    create(dto) {
+    async upload(file, ticketId, uploadedById) {
+        let cloudResult;
+        try {
+            cloudResult = await this.cloudinaryService.uploadFile(file.buffer, file.originalname, 'tms/attachments');
+        }
+        catch (error) {
+            this.logger.error(`Cloudinary upload failed: ${error.message}`);
+            throw new common_1.BadRequestException('File upload to Cloudinary failed');
+        }
+        const dto = {
+            ticketId,
+            uploadedById,
+            fileName: file.originalname,
+            fileType: file.mimetype,
+            fileSize: file.size,
+            fileUrl: cloudResult.secure_url,
+            cloudinaryPublicId: cloudResult.public_id,
+        };
+        try {
+            const entity = this.repo.create(dto);
+            const saved = await this.repo.save(entity);
+            return response_helper_1.ResponseHelper.success('File uploaded successfully', saved);
+        }
+        catch (error) {
+            await this.cloudinaryService
+                .deleteFile(cloudResult.public_id)
+                .catch(() => { });
+            this.logger.error(`Failed to save attachment record: ${error.message}`);
+            throw new common_1.BadRequestException('Could not save attachment record');
+        }
     }
-    findAll() {
-        return this.repo.find();
+    async findByTicket(ticketId) {
+        const attachments = await this.repo.find({
+            where: { ticketId },
+            relations: ['uploadedBy'],
+            order: { createdAt: 'ASC' },
+        });
+        return response_helper_1.ResponseHelper.success('Attachments fetched successfully', attachments);
+    }
+    async findAll() {
+        const [data, total] = await this.repo.findAndCount({
+            relations: ['uploadedBy'],
+            order: { createdAt: 'DESC' },
+        });
+        return response_helper_1.ResponseHelper.success('Attachments fetched successfully', { data, meta: { total } });
     }
     async findOne(id) {
-        const entity = await this.repo.findOne({ where: { id } });
+        const entity = await this.repo.findOne({
+            where: { id },
+            relations: ['uploadedBy', 'ticket'],
+        });
         if (!entity) {
-            throw new common_1.NotFoundException(`TicketAttachment with id ${id} not found`);
+            throw new common_1.NotFoundException(`Attachment ${id} not found`);
         }
-        return entity;
-    }
-    async update(id, dto) {
-        const entity = await this.findOne(id);
-        Object.assign(entity, dto);
-        return this.repo.save(entity);
+        return response_helper_1.ResponseHelper.success('Attachment fetched successfully', entity);
     }
     async remove(id) {
-        const entity = await this.findOne(id);
-        return this.repo.remove(entity);
+        const entityRes = await this.findOne(id);
+        const entity = entityRes.data;
+        if (entity.cloudinaryPublicId) {
+            await this.cloudinaryService
+                .deleteFile(entity.cloudinaryPublicId)
+                .catch((err) => this.logger.warn(`Cloudinary delete failed for ${entity.cloudinaryPublicId}: ${err.message}`));
+        }
+        await this.repo.delete(id);
     }
 };
 exports.TicketAttachmentService = TicketAttachmentService;
-exports.TicketAttachmentService = TicketAttachmentService = __decorate([
+exports.TicketAttachmentService = TicketAttachmentService = TicketAttachmentService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(ticket_attachment_entity_1.TicketAttachment)),
-    __metadata("design:paramtypes", [typeorm_2.Repository])
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        cloudinary_service_1.CloudinaryService])
 ], TicketAttachmentService);
 //# sourceMappingURL=ticket-attachment.service.js.map
