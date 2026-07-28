@@ -22,8 +22,8 @@ export class DepartmentsController {
   @Post()
   @ApiOperation({ summary: 'Create a new department' })
   @ApiWrappedResponse(Department)
-  create(@Body() dto: CreateDepartmentDto) {
-    return this.departmentsService.create(dto);
+  async create(@Body() dto: CreateDepartmentDto) {
+    return await this.departmentsService.create(dto);
   }
 
   @Get()

@@ -31,7 +31,7 @@ export class User {
   passwordHash: string | null;
 
   @Column({ name: 'google_id', nullable: true, unique: true })
-  googleId: string;
+  googleId: string ;
 
   @ApiProperty({ required: false })
   @Column({ name: 'profile_image', type: 'text', nullable: true })
