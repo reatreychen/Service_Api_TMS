@@ -51,14 +51,21 @@ let AuthService = class AuthService {
         const passwordHash = await bcrypt.hash(password, 10);
         const user = this.userRepo.create({ ...rest, passwordHash });
         const saved = await this.userRepo.save(user);
-        const tokens = await this.generateTokens(saved);
+        const fullUser = (await this.userRepo.findOne({
+            where: { id: saved.id },
+            relations: ['role', 'department'],
+        })) || saved;
+        const tokens = await this.generateTokens(fullUser);
         return response_helper_1.ResponseHelper.success('Registration successful', {
-            user: this.sanitize(saved),
+            user: this.sanitize(fullUser),
             ...tokens,
         });
     }
     async login(dto) {
-        const user = await this.userRepo.findOne({ where: { email: dto.email } });
+        const user = await this.userRepo.findOne({
+            where: { email: dto.email },
+            relations: ['role', 'department'],
+        });
         if (!user) {
             throw new common_1.UnauthorizedException('Invalid email or password');
         }

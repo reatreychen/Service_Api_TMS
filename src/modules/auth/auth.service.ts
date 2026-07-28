@@ -63,16 +63,24 @@ export class AuthService {
         const user = this.userRepo.create({ ...rest, passwordHash });
         const saved = await this.userRepo.save(user);
 
-        const tokens = await this.generateTokens(saved);
+        const fullUser = (await this.userRepo.findOne({
+            where: { id: saved.id },
+            relations: ['role', 'department'],
+        })) || saved;
+
+        const tokens = await this.generateTokens(fullUser);
 
         return ResponseHelper.success('Registration successful', {
-            user: this.sanitize(saved),
+            user: this.sanitize(fullUser),
             ...tokens,
         });
     }
 
     async login(dto: LoginDto): Promise<ApiResponse<any>> {
-        const user = await this.userRepo.findOne({ where: { email: dto.email } });
+        const user = await this.userRepo.findOne({
+            where: { email: dto.email },
+            relations: ['role', 'department'],
+        });
         if (!user) {
             throw new UnauthorizedException('Invalid email or password');
         }

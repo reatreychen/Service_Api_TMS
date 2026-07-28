@@ -33,6 +33,21 @@ import {CategoryResponseDto} from "./dto/category-response.dto";
 import {CategoryListResponseDto} from "./dto/category-list-response.dto";
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 
+// ── Public controller (no auth) ──────────────────────────────────────────────
+@ApiTags('Categories')
+@Controller('categories')
+export class CategoriesPublicController {
+  constructor(private readonly categoriesService: CategoriesService) {}
+
+  @Get('public')
+  @ApiOperation({ summary: 'List all categories publicly (no auth required)' })
+  @ApiOkResponse({ description: 'List of categories', type: CategoryListResponseDto })
+  async findAllPublic(@Query() query: QueryCategoryDto) {
+    return await this.categoriesService.findAll(query);
+  }
+}
+
+// ── Authenticated controller ─────────────────────────────────────────────────
 @ApiTags('Categories')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })

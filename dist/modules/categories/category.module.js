@@ -19,7 +19,7 @@ exports.CategoryModule = CategoryModule;
 exports.CategoryModule = CategoryModule = __decorate([
     (0, common_1.Module)({
         imports: [typeorm_1.TypeOrmModule.forFeature([category_entity_1.Category]), department_module_1.DepartmentModule],
-        controllers: [category_controller_1.CategoriesController],
+        controllers: [category_controller_1.CategoriesPublicController, category_controller_1.CategoriesController],
         providers: [category_service_1.CategoriesService],
         exports: [category_service_1.CategoriesService, typeorm_1.TypeOrmModule],
     })

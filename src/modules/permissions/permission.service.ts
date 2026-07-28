@@ -66,14 +66,14 @@ export class PermissionService {
     return ResponseHelper.success('Permission updated successfully', saved);
   }
 
-  async remove(id: string): Promise<ApiResponse<null>> {
+  async remove(id: string): Promise<ApiResponse<Permission>> {
     const permission = await this.repo.findOne({ where: { id } });
     if (!permission) {
       throw new NotFoundException(`Permission with id ${id} not found`);
     }
 
-    await this.repo.remove(permission);
-    return ResponseHelper.success('Permission deleted successfully', null);
+    const deleted = await this.repo.remove(permission);
+    return ResponseHelper.success('Permission deleted successfully', deleted);
   }
 
   async getPermissionsForRole(roleId: string): Promise<string[]> {

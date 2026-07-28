@@ -12,7 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CategoriesController = void 0;
+exports.CategoriesController = exports.CategoriesPublicController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const create_category_dto_1 = require("./dto/create-category.dto");
@@ -23,6 +23,29 @@ const category_service_1 = require("./category.service");
 const require_permission_guard_1 = require("../auth/guards/require-permission.guard");
 const category_response_dto_1 = require("./dto/category-response.dto");
 const category_list_response_dto_1 = require("./dto/category-list-response.dto");
+let CategoriesPublicController = class CategoriesPublicController {
+    constructor(categoriesService) {
+        this.categoriesService = categoriesService;
+    }
+    async findAllPublic(query) {
+        return await this.categoriesService.findAll(query);
+    }
+};
+exports.CategoriesPublicController = CategoriesPublicController;
+__decorate([
+    (0, common_1.Get)('public'),
+    (0, swagger_1.ApiOperation)({ summary: 'List all categories publicly (no auth required)' }),
+    (0, swagger_1.ApiOkResponse)({ description: 'List of categories', type: category_list_response_dto_1.CategoryListResponseDto }),
+    __param(0, (0, common_1.Query)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [query_category_dto_1.QueryCategoryDto]),
+    __metadata("design:returntype", Promise)
+], CategoriesPublicController.prototype, "findAllPublic", null);
+exports.CategoriesPublicController = CategoriesPublicController = __decorate([
+    (0, swagger_1.ApiTags)('Categories'),
+    (0, common_1.Controller)('categories'),
+    __metadata("design:paramtypes", [category_service_1.CategoriesService])
+], CategoriesPublicController);
 let CategoriesController = class CategoriesController {
     constructor(categoriesService) {
         this.categoriesService = categoriesService;

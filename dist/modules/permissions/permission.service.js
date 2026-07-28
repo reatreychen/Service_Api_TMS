@@ -69,8 +69,8 @@ let PermissionService = class PermissionService {
         if (!permission) {
             throw new common_1.NotFoundException(`Permission with id ${id} not found`);
         }
-        await this.repo.remove(permission);
-        return response_helper_1.ResponseHelper.success('Permission deleted successfully', null);
+        const deleted = await this.repo.remove(permission);
+        return response_helper_1.ResponseHelper.success('Permission deleted successfully', deleted);
     }
     async getPermissionsForRole(roleId) {
         if (this.cache.has(roleId)) {
