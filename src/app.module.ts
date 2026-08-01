@@ -6,6 +6,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import {UsersModule} from "./modules/users/user.module";
 import {RoleModule} from "./modules/roles/role.module";
 import {PermissionModule} from "./modules/permissions/permission.module";
+import { RolePermissionModule } from "./modules/role-permissions/role-permission.module";
 import {DepartmentModule} from "./modules/departments/department.module";
 import {CategoryModule} from "./modules/categories/category.module";
 import { TicketsModule } from './modules/tickets/ticket.module';
@@ -29,6 +30,7 @@ import { AuditLogModule } from './modules/audit-logs/audit-log.module';
     UsersModule,
     RoleModule,
     PermissionModule,
+    RolePermissionModule,
     DepartmentModule,
     CategoryModule,
     TicketsModule,

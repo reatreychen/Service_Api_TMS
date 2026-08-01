@@ -10,6 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { ChatMessage } from '../chat-messages/entities/chat-message.entity';
+import { ChatMessageService } from '../chat-messages/chat-message.service';
 
 @WebSocketGateway({
   namespace: '/ws/chat',
@@ -19,9 +20,11 @@ import { ChatMessage } from '../chat-messages/entities/chat-message.entity';
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
-  server: Server;
+  server!: Server;
 
   private readonly logger = new Logger(ChatGateway.name);
+
+  constructor(private readonly chatMessageService: ChatMessageService) {}
 
   handleConnection(client: Socket) {
     this.logger.log(`Client connected: ${client.id}`);
@@ -32,7 +35,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('join_session')
-  handleJoinSession(
+  async handleJoinSession(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { sessionId: string },
   ) {
@@ -42,7 +45,17 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     client.join(data.sessionId);
     this.logger.log(`Client ${client.id} joined session room: ${data.sessionId}`);
-    
+
+    // Send session history to the connecting client
+    try {
+      const history = await this.chatMessageService.findBySessionId(data.sessionId);
+      if (history?.data) {
+        client.emit('session_history', history.data);
+      }
+    } catch (error) {
+      this.logger.error(`Failed to load history for session ${data.sessionId}`, error as any);
+    }
+
     // Notify the room that a user joined
     client.to(data.sessionId).emit('user_joined', { socketId: client.id });
     return { event: 'joined', data: { sessionId: data.sessionId } };

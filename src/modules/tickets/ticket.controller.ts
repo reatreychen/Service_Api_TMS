@@ -47,7 +47,6 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketService) {}
 
   @Post()
-  @RequirePermissions('tickets:create')
   @ApiOperation({ summary: 'Create a new ticket' })
   @ApiCreatedResponse({ description: 'Ticket created', type: TicketResponseDto })
   @ApiNotFoundResponse({ description: 'Customer, agent, or category not found' })
@@ -56,7 +55,6 @@ export class TicketsController {
   }
 
   @Get()
-  @RequirePermissions('tickets:read')
   @ApiOperation({ summary: 'List/search tickets (paginated, filterable)' })
   @ApiOkResponse({ description: 'Paginated list of tickets', type: TicketListApiResponseDto })
   findAll(@Query() query: QueryTicketDto) {
@@ -64,7 +62,6 @@ export class TicketsController {
   }
 
   @Get(':id')
-  @RequirePermissions('tickets:read')
   @ApiOperation({ summary: 'Get a ticket by ID' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket found', type: TicketResponseDto })
@@ -87,7 +84,6 @@ export class TicketsController {
   }
 
   @Patch(':id/status')
-  @RequirePermissions('tickets:update-status')
   @ApiOperation({ summary: 'Transition ticket status (enforces the status machine)' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Status updated', type: TicketResponseDto })
@@ -96,13 +92,12 @@ export class TicketsController {
   updateStatus(
       @Param('id', ParseUUIDPipe) id: string,
       @Body() dto: UpdateTicketStatusDto,
-      @CurrentUser('id') actorId: string,
+      @CurrentUser('userId') actorId: string,
   ): Promise<ApiResponse<Ticket>> {
     return this.ticketsService.UpdateStatus(id, dto, actorId);
   }
 
   @Patch(':id/priority')
-  @RequirePermissions('tickets:update')
   @ApiOperation({ summary: 'Change ticket priority' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Priority updated', type: TicketResponseDto })
@@ -110,13 +105,12 @@ export class TicketsController {
   updatePriority(
       @Param('id', ParseUUIDPipe) id: string,
       @Body() dto: UpdateTicketPriorityDto,
-      @CurrentUser('id') actorId: string,
+      @CurrentUser('userId') actorId: string,
   ): Promise<ApiResponse<Ticket>> {
     return this.ticketsService.updatePriority(id, dto, actorId);
   }
 
   @Post(':id/assign')
-  @RequirePermissions('tickets:assign')
   @ApiOperation({ summary: 'Assign or reassign an agent to a ticket' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket assigned', type: TicketResponseDto })
@@ -124,13 +118,12 @@ export class TicketsController {
   assign(
       @Param('id', ParseUUIDPipe) id: string,
       @Body() dto: AssignTicketDto,
-      @CurrentUser('id') actorId: string,
+      @CurrentUser('userId') actorId: string,
   ): Promise<ApiResponse<Ticket>> {
     return this.ticketsService.assign(id, dto, actorId);
   }
 
   @Delete(':id')
-  @RequirePermissions('tickets:delete')
   @ApiOperation({ summary: 'Delete a ticket' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket deleted', type: TicketResponseDto })

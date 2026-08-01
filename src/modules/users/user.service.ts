@@ -34,17 +34,27 @@ export class UserService {
     const passwordHash = await bcrypt.hash(password, 10);
     const user = this.userRepo.create({...rest, passwordHash});
     const saved = await this.userRepo.save(user);
-    return ResponseHelper.success('User created successfully', this.sanitize(saved));
+    const created = await this.userRepo.findOne({
+      where: { id: saved.id },
+      relations: ['role', 'department'],
+    });
+    return ResponseHelper.success('User created successfully', this.sanitize(created ?? saved));
   }
 
   async findAll(): Promise<ApiResponse<Omit<User, 'passwordHash'>[]>> {
-    const users = await this.userRepo.find();
+    const users = await this.userRepo.find({
+      relations: ['role', 'department'],
+      order: { createdAt: 'DESC' },
+    });
     const safeUsers = users.map((u) => this.sanitize(u));
     return ResponseHelper.success('Users retrieved successfully', safeUsers);
   }
 
   async findOne(id: string): Promise<ApiResponse<Omit<User, 'passwordHash'>>> {
-    const user = await this.userRepo.findOne({ where: { id } });
+    const user = await this.userRepo.findOne({
+      where: { id },
+      relations: ['role', 'department'],
+    });
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
@@ -66,8 +76,12 @@ export class UserService {
 
     Object.assign(user, dto);
     const saved = await this.userRepo.save(user);
+    const updated = await this.userRepo.findOne({
+      where: { id: saved.id },
+      relations: ['role', 'department'],
+    });
 
-    return ResponseHelper.success('User updated successfully', this.sanitize(saved));
+    return ResponseHelper.success('User updated successfully', this.sanitize(updated ?? saved));
   }
 
   async remove(id: string): Promise<ApiResponse<null>> {

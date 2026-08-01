@@ -21,10 +21,6 @@ interface PaginatedTickets {
     meta: Record<string, number>;
 }
 
-/**
- * Allowed status transitions. Any transition not listed here is rejected
- * with a 400, so the ticket lifecycle can't be jumped around arbitrarily.
- */
 const ALLOWED_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
     [TicketStatus.OPEN]: [TicketStatus.ASSIGNED],
     [TicketStatus.ASSIGNED]: [TicketStatus.IN_PROGRESS, TicketStatus.OPEN],
@@ -50,21 +46,11 @@ export class TicketService {
     }
 
     async create(dto: CreateTicketDto): Promise<ApiResponse<Ticket>> {
-        await this.assertUserExists(dto.customerId, 'Customer');
-
-        if (dto.assignedAgentId) {
-            await this.assertUserExists(dto.assignedAgentId, 'Agent');
-        }
-
-        if (dto.categoryId) {
-            await this.categoriesService.assertExists(dto.categoryId);
-        }
-
         const ticket = this.ticketRepo.create({
             ...dto,
             ticketNumber: await this.generateTicketNumber(),
             status: dto.assignedAgentId ? TicketStatus.ASSIGNED : TicketStatus.OPEN,
-        })
+        });
 
         const saved = await this.ticketRepo.save(ticket);
         return ResponseHelper.success('Ticket created successfully', saved);
@@ -292,16 +278,13 @@ export class TicketService {
         await this.ticketLogRepo.save(log);
     }
 
-    /**
-     * Generates ticket numbers like "TCK-00123". Count-based, so it's not
-     * airtight under heavy concurrent writes (two requests could in theory
-     * read the same count before either saves) — fine for moderate traffic,
-     * but swap for a DB sequence if tickets are created in high volume.
-     */
-
     private async generateTicketNumber(): Promise<string> {
-        const count = await this.ticketRepo.count();
-        const next = count + 1;
+        const result = await this.ticketRepo
+            .createQueryBuilder('ticket')
+            .select("MAX(CAST(SUBSTRING(ticket.ticketNumber FROM 5) AS INTEGER))", 'maxNum')
+            .getRawOne();
+
+        const next = (result?.maxNum ?? 0) + 1;
         return `TCK-${String(next).padStart(5, '0')}`;
     }
 }

@@ -81,18 +81,18 @@ export class PermissionService {
       return this.cache.get(roleId)!;
     }
 
-    const role = await this.repo.findOne({
-      where: { id: roleId },
-      relations: ['rolePermissions', 'rolePermissions.permission'],
+    const permissions = await this.repo.find({
+      where: {
+        rolePermissions: {
+          roleId: roleId,
+        },
+      },
     });
 
-    const permissions =
-        role?.rolePermissions?.map(
-            (rp) => `${rp.permission.module}:${rp.permission.action}`,
-        ) ?? [];
+    const permStrings = permissions.map((p) => `${p.module}:${p.action}`);
 
-    this.cache.set(roleId, permissions);
-    return permissions;
+    this.cache.set(roleId, permStrings);
+    return permStrings;
   }
 
   invalidateRole(roleId: string): void {
