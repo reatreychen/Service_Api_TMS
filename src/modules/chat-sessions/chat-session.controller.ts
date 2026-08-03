@@ -65,7 +65,6 @@ export class ChatSessionController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateChatMessageDto,
   ) {
-    // Ensure the DTO uses the correct session ID from the URL
     dto.sessionId = id;
     const response = await this.messageService.create(dto);
     

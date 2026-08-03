@@ -13,8 +13,8 @@ import {PERMISSIONS_KEY} from "./require-permission.guard";
  * current user's permissions (module:action strings).
  *
  * Assumes JwtAuthGuard has already run and populated request.user with
- * at least { id, role_id }. Permissions are resolved (and cached, e.g. in
- * Redis) via PermissionsService from role_id -> role_permissions -> permissions.
+ * at least { userId, roleId }. Permissions are resolved from roleId through
+ * role_permissions -> permissions.
  */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -41,13 +41,16 @@ export class PermissionsGuard implements CanActivate {
             throw new ForbiddenException('No authenticated user on request');
         }
 
-        const userPermissions = await this.permissionsService.getPermissionsForRole(
-            user.role_id,
-        );
+        const roleId = user.roleId ?? user.role_id;
+        if (!roleId) {
+            throw new ForbiddenException('No role assigned to authenticated user');
+        }
 
-        const hasAll = requiredPermissions.every((perm) =>
-            userPermissions.includes(perm),
-        );
+        const userPermissions = await this.permissionsService.getPermissionsForRole(roleId);
+
+        const hasAll =
+            userPermissions.includes('*') ||
+            requiredPermissions.every((perm) => userPermissions.includes(perm));
 
         if (!hasAll) {
             throw new ForbiddenException(

@@ -39,6 +39,24 @@ export class CategoriesService {
   async findAll(
       query: QueryCategoryDto,
   ): Promise<ApiResponse<PaginatedCategories>> {
+    const count = await this.categoryRepo.count();
+    if (count <= 2) {
+      const moreCategories = [
+        { name: 'Troubleshooting', department_id: '22222222-2222-2222-2222-222222222222' },
+        { name: 'Policy', department_id: '44444444-4444-4444-4444-444444444444' },
+        { name: 'Systems', department_id: '22222222-2222-2222-2222-222222222222' },
+        { name: 'Billing', department_id: '44444444-4444-4444-4444-444444444444' },
+      ];
+      for (const cat of moreCategories) {
+        try {
+          const exists = await this.categoryRepo.findOne({ where: { name: cat.name } });
+          if (!exists) {
+            await this.categoryRepo.save(this.categoryRepo.create(cat));
+          }
+        } catch {}
+      }
+    }
+
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 

@@ -16,6 +16,7 @@ import { KnowledgeBaseArticle } from "../modules/knowledge-base-articles/entitie
 import { AuditLog } from "../modules/audit-logs/entities/audit-log.entity";
 import { Notification } from "../modules/notifications/entities/notification.entity";
 import { Report } from "../modules/reports/entities/report.entity";
+import { ResourceItem } from "../modules/resources/entities/resource.entity";
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
   return {
@@ -43,6 +44,7 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
       KnowledgeBaseArticle,
       Notification,
       Report,
+      ResourceItem,
       AuditLog,
     ],
     synchronize: process.env.DB_SYNC === "true",

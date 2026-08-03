@@ -38,9 +38,10 @@ export class KnowledgeBaseArticleController {
   @Get()
   @ApiOperation({ summary: 'List/search published articles' })
   @ApiQuery({ name: 'q', required: false, description: 'Search term for title or content' })
-  @ApiOkResponse({ description: 'List of published articles', type: [KnowledgeBaseArticle] })
-  findAll(@Query('q') query?: string) {
-    return this.service.findAll(query);
+  @ApiQuery({ name: 'all', required: false, description: 'Return all articles including drafts/unpublished' })
+  @ApiOkResponse({ description: 'List of articles', type: [KnowledgeBaseArticle] })
+  findAll(@Query('q') query?: string, @Query('all') all?: string) {
+    return this.service.findAll(query, all === 'true');
   }
 
   @Get(':slug')

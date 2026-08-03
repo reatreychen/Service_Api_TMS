@@ -21,6 +21,7 @@ import { NotificationsModule } from './modules/notifications/notification.module
 import { KnowledgeBaseArticleModule } from './modules/knowledge-base-articles/knowledge-base-article.module';
 import { ReportModule } from './modules/reports/report.module';
 import { AuditLogModule } from './modules/audit-logs/audit-log.module';
+import { ResourcesModule } from './modules/resources/resource.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { AuditLogModule } from './modules/audit-logs/audit-log.module';
     KnowledgeBaseArticleModule,
     ReportModule,
     AuditLogModule,
+    ResourcesModule,
   ],
 })
 export class AppModule {}

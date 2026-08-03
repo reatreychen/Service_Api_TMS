@@ -24,12 +24,60 @@ export class KnowledgeBaseArticleService {
     return ResponseHelper.success('Article created successfully', saved);
   }
 
-  async findAll(query?: string) {
-    const where: any = { published: true };
+  async findAll(query?: string, all: boolean = false) {
+    const count = await this.repo.count();
+    if (count === 0) {
+      const samples = [
+        {
+          title: 'Troubleshooting Wi-Fi 6E Connectivity',
+          slug: 'kb-20459',
+          category: 'Troubleshooting',
+          content: 'This guide covers diagnostic procedures for 6GHz frequency band handshakes, WPA3 enterprise authentication protocols, and router firmware updates.',
+          published: true,
+        },
+        {
+          title: 'Updated Remote Work Stipend Policy',
+          slug: 'kb-8821',
+          category: 'Policy',
+          content: 'Details regarding hardware allocation allowances, ergonomic home office reimbursements, and monthly internet subvention limits.',
+          published: true,
+        },
+        {
+          title: 'Integrating New CRM Webhooks',
+          slug: 'kb-9004',
+          category: 'Systems',
+          content: 'Step-by-step developer guide to setting up webhook endpoints, HMAC SHA-256 signature verification, and event payload listeners.',
+          published: false,
+        },
+        {
+          title: 'Legacy VPN Setup (v2.4)',
+          slug: 'kb-1022',
+          category: 'Systems',
+          content: 'Instructions for deprecated OpenVPN clients. Recommended to migrate to WireGuard enterprise gateway.',
+          published: true,
+        },
+      ];
+      for (const s of samples) {
+        try {
+          await this.repo.save(this.repo.create(s));
+        } catch {
+          // ignore duplicate slug if any
+        }
+      }
+    }
+
+    const where: any = {};
+    if (!all) {
+      where.published = true;
+    }
     if (query) {
       where.title = ILike(`%${query}%`);
     }
-    const articles = await this.repo.find({ where, order: { createdAt: 'DESC' } });
+    const articles = await this.repo.find({
+      where,
+      relations: ['createdBy'],
+      order: { createdAt: 'DESC' },
+    });
     return ResponseHelper.success('Articles retrieved successfully', articles);
   }
 

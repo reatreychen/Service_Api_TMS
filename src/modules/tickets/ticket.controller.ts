@@ -61,6 +61,13 @@ export class TicketsController {
     return this.ticketsService.findAll(query);
   }
 
+  @Get('analytics/overview')
+  @ApiOperation({ summary: 'Get ticket triage analytics and SLA watch overview' })
+  @ApiOkResponse({ description: 'Ticket analytics overview' })
+  getAnalyticsOverview() {
+    return this.ticketsService.getAnalyticsOverview();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a ticket by ID' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })

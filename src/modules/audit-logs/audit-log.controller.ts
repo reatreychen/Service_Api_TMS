@@ -15,7 +15,7 @@ export class AuditLogController {
   constructor(private readonly service: AuditLogService) {}
 
   @Get()
-  @RequirePermissions('audit.view')
+  @RequirePermissions('audit:view')
   @ApiOperation({ summary: 'List and filter audit logs' })
   @ApiOkResponse({ description: 'List of audit logs', type: [AuditLog] })
   findAll(@Query() query: QueryAuditLogDto) {
@@ -23,7 +23,7 @@ export class AuditLogController {
   }
 
   @Get(':id')
-  @RequirePermissions('audit.view')
+  @RequirePermissions('audit:view')
   @ApiOperation({ summary: 'Get a specific audit log detail' })
   @ApiParam({ name: 'id', description: 'Audit Log ID (UUID)' })
   @ApiOkResponse({ description: 'Audit log details', type: AuditLog })

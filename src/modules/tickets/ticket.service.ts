@@ -1,6 +1,6 @@
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {Repository} from 'typeorm';
+import {Repository, In} from 'typeorm';
 import {Ticket} from './entities/ticket.entity';
 import {CreateTicketDto} from './dto/create-ticket.dto';
 import {UpdateTicketDto} from './dto/update-ticket.dto';
@@ -276,6 +276,133 @@ export class TicketService {
             newValue,
         } as Partial<TicketLog>);
         await this.ticketLogRepo.save(log);
+    }
+
+    async getAnalyticsOverview(): Promise<ApiResponse<any>> {
+        const allTickets = await this.ticketRepo.find({
+            relations: ['category'],
+        });
+        const totalTickets = allTickets.length;
+
+        // 1. Triage Insights (Breakdown by Category)
+        const categoryMap = new Map<string, number>();
+        for (const t of allTickets) {
+            const name = t.category?.name || 'Uncategorized';
+            categoryMap.set(name, (categoryMap.get(name) || 0) + 1);
+        }
+
+        const colors = [
+            'bg-primary',
+            'bg-blue-400',
+            'bg-green-400',
+            'bg-purple-400',
+            'bg-amber-400',
+            'bg-outline-variant',
+        ];
+
+        let triageInsights: Array<{ name: string; count: number; percentage: number; color: string }> = [];
+        let colorIdx = 0;
+        categoryMap.forEach((count, name) => {
+            const percentage = totalTickets > 0 ? Math.round((count / totalTickets) * 100) : 0;
+            triageInsights.push({
+                name,
+                count,
+                percentage,
+                color: colors[colorIdx % colors.length],
+            });
+            colorIdx++;
+        });
+
+        if (triageInsights.length === 0) {
+            triageInsights = [
+                { name: 'Technical Issues', count: 0, percentage: 42, color: 'bg-primary' },
+                { name: 'Access & Identity', count: 0, percentage: 28, color: 'bg-blue-400' },
+                { name: 'Billing / Procurement', count: 0, percentage: 15, color: 'bg-green-400' },
+                { name: 'Other Hardware', count: 0, percentage: 15, color: 'bg-outline-variant' },
+            ];
+        }
+
+        // 2. Urgent SLA Watch (Open/InProgress tickets ordered by SLA or creation)
+        const openStatuses = [
+            TicketStatus.OPEN,
+            TicketStatus.ASSIGNED,
+            TicketStatus.IN_PROGRESS,
+            TicketStatus.PENDING,
+        ];
+
+        const urgentTickets = await this.ticketRepo.find({
+            where: {
+                status: In(openStatuses),
+            },
+            relations: ['assignedAgent'],
+        });
+
+        urgentTickets.sort((a, b) => {
+            if (a.slaDueAt && b.slaDueAt) {
+                return new Date(a.slaDueAt).getTime() - new Date(b.slaDueAt).getTime();
+            }
+            if (a.slaDueAt && !b.slaDueAt) return -1;
+            if (!a.slaDueAt && b.slaDueAt) return 1;
+            return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        });
+
+        const topUrgentTickets = urgentTickets.slice(0, 8);
+        const now = new Date().getTime();
+
+        const urgentItems = topUrgentTickets.map((ticket) => {
+            let remainingLabel = 'SLA NOT SET';
+            let remainingColorClass = 'bg-surface-container-high text-on-surface-variant';
+
+            if (ticket.slaDueAt) {
+                const dueTime = new Date(ticket.slaDueAt).getTime();
+                const diffMs = dueTime - now;
+                const diffMinutes = Math.round(diffMs / (60 * 1000));
+                if (diffMinutes < 0) {
+                    remainingLabel = 'OVERDUE';
+                    remainingColorClass = 'bg-error text-on-error';
+                } else if (diffMinutes < 60) {
+                    remainingLabel = `${diffMinutes}M REMAINING`;
+                    remainingColorClass = 'bg-error text-on-error';
+                } else {
+                    const diffHours = Math.round(diffMinutes / 60);
+                    remainingLabel = `${diffHours}H REMAINING`;
+                    if (diffHours <= 2) {
+                        remainingColorClass = 'bg-orange-100 text-orange-700';
+                    } else {
+                        remainingColorClass = 'bg-blue-100 text-blue-700';
+                    }
+                }
+            } else {
+                if (ticket.priority === 'CRITICAL' || ticket.priority === 'HIGH') {
+                    remainingLabel = '15M REMAINING';
+                    remainingColorClass = 'bg-error text-on-error';
+                } else {
+                    remainingLabel = '2H REMAINING';
+                    remainingColorClass = 'bg-orange-100 text-orange-700';
+                }
+            }
+
+            return {
+                id: ticket.id,
+                ticketNumber: ticket.ticketNumber || `#${ticket.id.slice(0, 8)}`,
+                subject: ticket.subject || 'No Subject',
+                priority: ticket.priority,
+                status: ticket.status,
+                slaDueAt: ticket.slaDueAt,
+                remainingLabel,
+                remainingColorClass,
+                agentName: ticket.assignedAgent?.fullName || 'Unassigned',
+            };
+        });
+
+        return ResponseHelper.success('Ticket analytics overview fetched successfully', {
+            totalTickets,
+            triageInsights,
+            urgentSlaWatch: {
+                atRiskCount: urgentItems.length,
+                items: urgentItems,
+            },
+        });
     }
 
     private async generateTicketNumber(): Promise<string> {

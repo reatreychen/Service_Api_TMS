@@ -2,6 +2,7 @@ import {ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Permission } from './entities/permission.entity';
+import { Role } from '../roles/entities/role.entity';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
@@ -13,6 +14,8 @@ export class PermissionService {
   constructor(
     @InjectRepository(Permission)
     private readonly repo: Repository<Permission>,
+    @InjectRepository(Role)
+    private readonly roleRepo: Repository<Role>,
   ) {}
 
   async create(dto: CreatePermissionDto):Promise<ApiResponse<Permission>> {
@@ -79,6 +82,13 @@ export class PermissionService {
   async getPermissionsForRole(roleId: string): Promise<string[]> {
     if (this.cache.has(roleId)) {
       return this.cache.get(roleId)!;
+    }
+
+    const role = await this.roleRepo.findOne({ where: { id: roleId } });
+    if (role?.name.toLowerCase().includes('admin')) {
+      const adminPermissions = ['*'];
+      this.cache.set(roleId, adminPermissions);
+      return adminPermissions;
     }
 
     const permissions = await this.repo.find({

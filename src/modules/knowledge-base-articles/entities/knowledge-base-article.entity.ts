@@ -35,11 +35,11 @@ export class KnowledgeBaseArticle {
   @Column({ default: false })
   published: boolean;
 
-  @ApiProperty()
-  @Column({ name: 'created_by' })
+  @ApiProperty({ required: false })
+  @Column({ name: 'created_by', nullable: true })
   createdById: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'created_by' })
   createdBy: User;
 
