@@ -6,10 +6,13 @@ import {
   ManyToOne,
   JoinColumn,
   CreateDateColumn,
+  Index,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('notifications')
+@Index('idx_notifications_user_created', ['userId', 'createdAt'])  // pagination query
+@Index('idx_notifications_user_read',    ['userId', 'isRead'])     // unread count query
 export class Notification {
   @ApiProperty()
   @PrimaryGeneratedColumn('uuid')

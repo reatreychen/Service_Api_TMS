@@ -25,7 +25,15 @@ import { ResourcesModule } from './modules/resources/resource.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: [
+        `.env.${process.env.NODE_ENV}.local`,
+        `.env.${process.env.NODE_ENV}`,
+        '.env.local',
+        '.env',
+      ],
+    }),
     TypeOrmModule.forRootAsync({ useFactory: typeOrmConfig }),
     AuthModule,
     UsersModule,

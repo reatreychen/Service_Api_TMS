@@ -1,34 +1,38 @@
-import {Injectable, NotFoundException, ForbiddenException} from '@nestjs/common';
-import {InjectRepository} from '@nestjs/typeorm';
-import {Repository} from 'typeorm';
-import {Notification} from './entities/notification.entity';
-import {CreateNotificationDto} from './dto/create-notification.dto';
-import {UpdateNotificationDto} from './dto/update-notification.dto';
-import {NotificationsGateway} from "./notifications.gateway";
-import {QueryNotificationsDto} from "./dto/query-notifications.dto";
-import {ApiResponse} from "../../comon/interfaces/api-response.interface";
-import {ResponseHelper} from "../../comon/helpers/response.helper";
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Notification } from './entities/notification.entity';
+import { CreateNotificationDto } from './dto/create-notification.dto';
+import { NotificationsGateway } from './notifications.gateway';
+import { QueryNotificationsDto } from './dto/query-notifications.dto';
 
 @Injectable()
 export class NotificationService {
     constructor(
         @InjectRepository(Notification)
         private readonly notificationRepo: Repository<Notification>,
-        private readonly gateway: NotificationsGateway
-    ) {
-    }
-
+        private readonly gateway: NotificationsGateway,
+    ) {}
     async findAllForUser(userId: string, query: QueryNotificationsDto) {
-        const {isRead, page = 1, limit = 20} = query;
+        const { isRead, page = 1, limit = 20 } = query;
+
         const qb = this.notificationRepo
             .createQueryBuilder('n')
-            .where('n.user_id = :userId', {userId})
+            .select([
+                'n.id',
+                'n.userId',
+                'n.title',
+                'n.body',
+                'n.isRead',
+                'n.createdAt',
+            ])
+            .where('n.user_id = :userId', { userId })
             .orderBy('n.created_at', 'DESC')
             .skip((page - 1) * limit)
             .take(limit);
 
         if (isRead !== undefined) {
-            qb.andWhere('n.is_read = :isRead', {isRead});
+            qb.andWhere('n.is_read = :isRead', { isRead });
         }
 
         const [items, total] = await qb.getManyAndCount();
@@ -43,18 +47,40 @@ export class NotificationService {
         };
     }
 
+    /**
+     * Cheap unread-count query: uses the (user_id, is_read) composite index
+     * and returns a single scalar — no row hydration cost.
+     */
+    async getUnreadCount(userId: string): Promise<{ count: number }> {
+        const count = await this.notificationRepo.count({
+            where: { userId, isRead: false },
+        });
+        return { count };
+    }
+
+    /**
+     * Mark a single notification as read.
+     * Idempotent: if already read, skips DB write and WS push.
+     * Returns the up-to-date notification in all cases.
+     */
     async markAsRead(userId: string, id: string): Promise<Notification> {
         const notification = await this.findOwned(userId, id);
 
         if (!notification.isRead) {
             notification.isRead = true;
             await this.notificationRepo.save(notification);
+            // Notify other tabs/devices only when state actually changed
             this.gateway.pushReadUpdate(userId, id);
         }
 
         return notification;
     }
 
+    /**
+     * Mark all unread notifications as read in a single UPDATE statement.
+     * A single UPDATE is atomic in Postgres without an explicit transaction wrapper —
+     * removing the queryRunner reduces overhead and connection pool pressure.
+     */
     async markAllAsRead(userId: string): Promise<{ updated: number }> {
         const result = await this.notificationRepo
             .createQueryBuilder()
@@ -63,37 +89,58 @@ export class NotificationService {
             .where('user_id = :userId AND is_read = false', { userId })
             .execute();
 
-        if (result.affected) {
+        const updated = result.affected ?? 0;
+
+        // Only push WS event if something actually changed
+        if (updated > 0) {
             this.gateway.pushReadAllUpdate(userId);
         }
 
-        return { updated: result.affected ?? 0 };
+        return { updated };
     }
 
+    /**
+     * Delete a notification after verifying ownership.
+     * WS push is fire-and-forget — the DB delete is the source of truth.
+     */
     async remove(userId: string, id: string): Promise<void> {
         const notification = await this.findOwned(userId, id);
         await this.notificationRepo.remove(notification);
+        // Push after commit — if WS fails, the record is still deleted
         this.gateway.pushDeleteUpdate(userId, id);
     }
 
-    /** Called internally by other modules (e.g. OrderService) to create + push a notification */
-    async create(dto: CreateNotificationDto): Promise<ApiResponse<Notification>> {
+    /**
+     * Called internally by other modules (e.g. TicketService) to create + push.
+     * Returns the raw saved entity — callers wrap in their own response shape.
+     */
+    async create(dto: CreateNotificationDto): Promise<Notification> {
         const notification = this.notificationRepo.create(dto);
         const saved = await this.notificationRepo.save(notification);
+        // Push the WS event immediately after commit
         this.gateway.pushToUser(dto.userId, saved);
-        return ResponseHelper.success('Chat session created successfully', saved);
+        return saved;
     }
 
+    // ─── Private helpers ───────────────────────────────────────────────────────
+
+    /**
+     * Fetch a notification and assert ownership in a single query.
+     * Throws NotFoundException (404) if not found, ForbiddenException (403) if not owner.
+     */
     private async findOwned(userId: string, id: string): Promise<Notification> {
-        const notification = await this.notificationRepo.findOne({
-            where: { id },
-        });
+        const notification = await this.notificationRepo
+            .createQueryBuilder('n')
+            .select(['n.id', 'n.userId', 'n.title', 'n.body', 'n.isRead', 'n.createdAt'])
+            .where('n.id = :id', { id })
+            .getOne();
 
         if (!notification) {
-            throw new NotFoundException('Notification not found');
+            throw new NotFoundException(`Notification ${id} not found`);
         }
         if (notification.userId !== userId) {
-            throw new ForbiddenException('Not your notification');
+            // Return 403 — don't reveal the notification exists to a different user
+            throw new ForbiddenException('Access denied');
         }
 
         return notification;

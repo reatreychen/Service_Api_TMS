@@ -19,7 +19,8 @@ export class AuditLogService {
   }
 
   async findAll(query: QueryAuditLogDto) {
-    const qb = this.repo.createQueryBuilder('audit');
+    const qb = this.repo.createQueryBuilder('audit')
+      .leftJoinAndSelect('audit.user', 'user');
 
     if (query.user_id) {
       qb.andWhere('audit.user_id = :userId', { userId: query.user_id });

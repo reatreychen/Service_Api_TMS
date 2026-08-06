@@ -57,8 +57,8 @@ export class DepartmentService {
       }
     }
 
-    Object.assign(dto, departments);
-    const saved =await this.repo.save(dto);
+    Object.assign(departments, dto);
+    const saved = await this.repo.save(departments);
     return ResponseHelper.success('Department updated successfully', saved);
   }
 

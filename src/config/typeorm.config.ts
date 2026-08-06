@@ -19,6 +19,43 @@ import { Report } from "../modules/reports/entities/report.entity";
 import { ResourceItem } from "../modules/resources/entities/resource.entity";
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
+  const dbUrl = process.env.DATABASE_URL;
+  const isSslNeeded = process.env.DB_SSL === "true" || !!dbUrl;
+  const sslOption = isSslNeeded ? { rejectUnauthorized: false } : false;
+
+  const entities = [
+    User,
+    Department,
+    Role,
+    Permission,
+    RolePermission,
+    Category,
+    Ticket,
+    TicketComment,
+    TicketLog,
+    TicketAssignment,
+    TicketAttachment,
+    ChatSession,
+    ChatMessage,
+    KnowledgeBaseArticle,
+    Notification,
+    Report,
+    ResourceItem,
+    AuditLog,
+  ];
+
+  if (dbUrl) {
+    return {
+      type: "postgres",
+      url: dbUrl,
+      ssl: sslOption,
+      autoLoadEntities: true,
+      entities,
+      synchronize: process.env.DB_SYNC === "true",
+      logging: process.env.DB_LOGGING === "true",
+    };
+  }
+
   return {
     type: "postgres",
     host: process.env.DB_HOST ?? "localhost",
@@ -26,27 +63,9 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
     username: process.env.DB_USER ?? "postgres",
     password: process.env.DB_PASSWORD ?? "root",
     database: process.env.DB_NAME ?? "db_tms",
+    ssl: sslOption,
     autoLoadEntities: true,
-    entities: [
-      User,
-      Department,
-      Role,
-      Permission,
-      RolePermission,
-      Category,
-      Ticket,
-      TicketComment,
-      TicketLog,
-      TicketAssignment,
-      TicketAttachment,
-      ChatSession,
-      ChatMessage,
-      KnowledgeBaseArticle,
-      Notification,
-      Report,
-      ResourceItem,
-      AuditLog,
-    ],
+    entities,
     synchronize: process.env.DB_SYNC === "true",
     logging: process.env.DB_LOGGING === "true",
   };

@@ -246,7 +246,7 @@ export class TicketService {
     private async findEntity(id: string): Promise<Ticket> {
         const ticket = await this.ticketRepo.findOne({
             where: {id},
-            relations: ['customer', 'assignedAgent', 'category']
+            relations: ['customer', 'assignedAgent', 'category', 'attachments']
         })
         if (!ticket) {
             throw new NotFoundException(`Ticket with id ${id} not found`);
