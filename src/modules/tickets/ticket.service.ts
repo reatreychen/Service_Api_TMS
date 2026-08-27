@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
+import {BadRequestException, Injectable, Logger, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Repository, In} from 'typeorm';
 import {Ticket} from './entities/ticket.entity';
@@ -16,22 +16,27 @@ import {UpdateTicketStatusDto} from "./dto/update-ticket-status.dto";
 import {UpdateTicketPriorityDto} from "./dto/update-ticket-priority.dto";
 import {AssignTicketDto} from "./dto/assign-ticket.dto";
 
+import {NotificationService} from "../notifications/notification.service";
+import {TelegramService} from "../telegram/telegram.service";
+
 interface PaginatedTickets {
     data: Ticket[];
     meta: Record<string, number>;
 }
 
 const ALLOWED_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
-    [TicketStatus.OPEN]: [TicketStatus.ASSIGNED],
-    [TicketStatus.ASSIGNED]: [TicketStatus.IN_PROGRESS, TicketStatus.OPEN],
-    [TicketStatus.IN_PROGRESS]: [TicketStatus.PENDING, TicketStatus.RESOLVED],
-    [TicketStatus.PENDING]: [TicketStatus.IN_PROGRESS],
-    [TicketStatus.RESOLVED]: [TicketStatus.CLOSED, TicketStatus.IN_PROGRESS],
-    [TicketStatus.CLOSED]: [],
+    [TicketStatus.OPEN]: [TicketStatus.ASSIGNED, TicketStatus.IN_PROGRESS, TicketStatus.PENDING, TicketStatus.RESOLVED, TicketStatus.CLOSED],
+    [TicketStatus.ASSIGNED]: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.PENDING, TicketStatus.RESOLVED, TicketStatus.CLOSED],
+    [TicketStatus.IN_PROGRESS]: [TicketStatus.OPEN, TicketStatus.ASSIGNED, TicketStatus.PENDING, TicketStatus.RESOLVED, TicketStatus.CLOSED],
+    [TicketStatus.PENDING]: [TicketStatus.OPEN, TicketStatus.ASSIGNED, TicketStatus.IN_PROGRESS, TicketStatus.RESOLVED, TicketStatus.CLOSED],
+    [TicketStatus.RESOLVED]: [TicketStatus.OPEN, TicketStatus.ASSIGNED, TicketStatus.IN_PROGRESS, TicketStatus.PENDING, TicketStatus.CLOSED],
+    [TicketStatus.CLOSED]: [TicketStatus.OPEN, TicketStatus.ASSIGNED, TicketStatus.IN_PROGRESS, TicketStatus.PENDING, TicketStatus.RESOLVED],
 };
 
 @Injectable()
 export class TicketService {
+    private readonly logger = new Logger(TicketService.name);
+
     constructor(
         @InjectRepository(Ticket)
         private readonly ticketRepo: Repository<Ticket>,
@@ -41,7 +46,9 @@ export class TicketService {
         private readonly ticketAssignmentRepo: Repository<TicketAssignment>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
-        private readonly categoriesService: CategoriesService
+        private readonly categoriesService: CategoriesService,
+        private readonly notificationService: NotificationService,
+        private readonly telegramService: TelegramService,
     ) {
     }
 
@@ -53,6 +60,27 @@ export class TicketService {
         });
 
         const saved = await this.ticketRepo.save(ticket);
+
+        // Broadcast new ticket notification to Telegram
+        try {
+            void this.telegramService.notifyNewTicket(saved);
+        } catch (tErr: any) {
+            this.logger.warn(`Failed to send Telegram creation notification: ${tErr?.message || tErr}`);
+        }
+
+        if (saved.assignedAgentId) {
+            try {
+                const ticketNum = saved.ticketNumber ? `#${saved.ticketNumber}` : `#${saved.id.slice(0, 8)}`;
+                await this.notificationService.create({
+                    userId: saved.assignedAgentId,
+                    title: 'New Ticket Assigned',
+                    body: `You have been assigned ticket ${ticketNum}: "${saved.subject}"`,
+                });
+            } catch (err: any) {
+                this.logger.error(`Failed to send creation notification to agent ${saved.assignedAgentId}: ${err?.message || err}`);
+            }
+        }
+
         return ResponseHelper.success('Ticket created successfully', saved);
     }
 
@@ -170,6 +198,36 @@ export class TicketService {
 
         const saved = await this.ticketRepo.save(ticket);
         await this.logChange(id, actorId, 'STATUS_CHANGE', from, to);
+
+        const ticketNum = ticket.ticketNumber ? `#${ticket.ticketNumber}` : `#${ticket.id.slice(0, 8)}`;
+        const statusText = to.replace(/_/g, ' ');
+
+        // Notify customer on status update
+        if (ticket.customerId && ticket.customerId !== actorId) {
+            try {
+                await this.notificationService.create({
+                    userId: ticket.customerId,
+                    title: `Ticket ${statusText}`,
+                    body: `Your ticket ${ticketNum} "${ticket.subject}" status was updated to ${statusText}.`,
+                });
+            } catch (err: any) {
+                this.logger.error(`Failed to send status update notification to customer ${ticket.customerId}: ${err?.message || err}`);
+            }
+        }
+
+        // Notify assigned agent if someone else updated the status
+        if (ticket.assignedAgentId && ticket.assignedAgentId !== actorId) {
+            try {
+                await this.notificationService.create({
+                    userId: ticket.assignedAgentId,
+                    title: `Ticket Status Updated`,
+                    body: `Ticket ${ticketNum} "${ticket.subject}" status was updated to ${statusText}.`,
+                });
+            } catch (err: any) {
+                this.logger.error(`Failed to send status update notification to agent ${ticket.assignedAgentId}: ${err?.message || err}`);
+            }
+        }
+
         return ResponseHelper.success('Ticket status updated successfully', saved);
     }
 
@@ -224,6 +282,20 @@ export class TicketService {
             previousAgentId ?? 'unassigned',
             dto.assignedTo,
         );
+
+        // Send notification to assigned agent
+        if (dto.assignedTo) {
+            try {
+                const ticketNum = ticket.ticketNumber ? `#${ticket.ticketNumber}` : `#${saved.id.slice(0, 8)}`;
+                await this.notificationService.create({
+                    userId: dto.assignedTo,
+                    title: 'New Ticket Assigned',
+                    body: `You have been assigned ticket ${ticketNum}: "${ticket.subject}"`,
+                });
+            } catch (err: any) {
+                this.logger.error(`Failed to send assignment notification to agent ${dto.assignedTo}: ${err?.message || err}`);
+            }
+        }
 
         return ResponseHelper.success('Ticket assigned successfully', saved);
     }
@@ -284,7 +356,7 @@ export class TicketService {
         });
         const totalTickets = allTickets.length;
 
-        // 1. Triage Insights (Breakdown by Category)
+        // Triage Insights (Breakdown by Category)
         const categoryMap = new Map<string, number>();
         for (const t of allTickets) {
             const name = t.category?.name || 'Uncategorized';
@@ -322,7 +394,7 @@ export class TicketService {
             ];
         }
 
-        // 2. Urgent SLA Watch (Open/InProgress tickets ordered by SLA or creation)
+        // Urgent SLA Watch (Open/InProgress tickets ordered by SLA or creation)
         const openStatuses = [
             TicketStatus.OPEN,
             TicketStatus.ASSIGNED,

@@ -1,7 +1,8 @@
-import {ConflictException, Injectable, NotFoundException, UnauthorizedException} from '@nestjs/common';
+import {ConflictException, Injectable, NotFoundException, UnauthorizedException, OnModuleInit} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
+import { Role } from '../roles/entities/role.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
@@ -9,12 +10,54 @@ import * as bcrypt from 'bcrypt';
 import {ResponseHelper} from "../../comon/helpers/response.helper";
 import {ChangePasswordDto} from "./dto/change-password.dto";
 const MAX_FAILED_ATTEMPTS = 5;
+
 @Injectable()
-export class UserService {
+export class UserService implements OnModuleInit {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(Role)
+    private readonly roleRepo: Repository<Role>,
   ) {}
+
+  async onModuleInit() {
+    // Seed default demo users if table is empty
+    const count = await this.userRepo.count();
+    if (count === 0) {
+      const passwordHash = await bcrypt.hash('TempPass123', 10);
+      const defaultUsers = [
+        {
+          fullName: 'Alex Morgan',
+          email: 'alex.morgan@company.com',
+          passwordHash,
+          jobTitle: 'Senior Support Specialist',
+          isActive: true,
+        },
+        {
+          fullName: 'Sarah Chen',
+          email: 'sarah.chen@company.com',
+          passwordHash,
+          jobTitle: 'Tier 2 Engineer',
+          isActive: true,
+        },
+        {
+          fullName: 'David Kim',
+          email: 'david.kim@company.com',
+          passwordHash,
+          jobTitle: 'Junior Agent',
+          isActive: true,
+        },
+      ];
+      const entities = this.userRepo.create(defaultUsers);
+      await this.userRepo.save(entities);
+    }
+
+    // Migrate existing users: assign default 'User' role to anyone with null roleId
+    const defaultRole = await this.roleRepo.findOne({ where: { name: 'User' } });
+    if (defaultRole) {
+      await this.userRepo.update({ roleId: IsNull() }, { roleId: defaultRole.id });
+    }
+  }
 
   private sanitize(user: User): Omit<User, 'passwordHash'> {
     const { passwordHash, ...safe } = user;
@@ -75,6 +118,13 @@ export class UserService {
     }
 
     Object.assign(user, dto);
+
+    // If admin explicitly activates account or unlocks account, reset lock and attempt counter
+    if (dto.isActive === true || dto.accountLocked === false) {
+      user.accountLocked = false;
+      user.failedLoginAttempts = 0;
+    }
+
     const saved = await this.userRepo.save(user);
     const updated = await this.userRepo.findOne({
       where: { id: saved.id },

@@ -29,12 +29,18 @@ export class DepartmentService {
   }
 
   async findAll() : Promise<ApiResponse<Department[]>> {
-    const departments = await this.repo.find();
+    const departments = await this.repo.find({
+      relations: ['categories', 'users'],
+      order: { name: 'ASC' },
+    });
     return ResponseHelper.success('Departments fetched successfully', departments);
   }
 
   async findOne(id: string) : Promise<ApiResponse<Department>> {
-    const department = await this.repo.findOne({where: {id}});
+    const department = await this.repo.findOne({
+      where: { id },
+      relations: ['categories', 'users'],
+    });
 
     if(!department) {
       throw new NotFoundException(`Department with this name already exists ${id}`);

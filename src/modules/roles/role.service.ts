@@ -1,4 +1,4 @@
-import {ConflictException, Injectable, NotFoundException} from '@nestjs/common';
+import {ConflictException, Injectable, NotFoundException, OnModuleInit} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from './entities/role.entity';
@@ -8,11 +8,26 @@ import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 import {ResponseHelper} from "../../comon/helpers/response.helper";
 
 @Injectable()
-export class RoleService {
+export class RoleService implements OnModuleInit {
   constructor(
     @InjectRepository(Role)
     private readonly repo: Repository<Role>,
   ) {}
+
+  async onModuleInit() {
+    const count = await this.repo.count();
+    if (count === 0) {
+      const defaultRoles = [
+        { name: 'Super Admin', description: 'Full access to all modules and security settings' },
+        { name: 'Support Manager', description: 'Manages support tickets, assignments, and agent workflows' },
+        { name: 'Senior Agent', description: 'Handles complex customer support requests and escalations' },
+        { name: 'Junior Agent', description: 'Handles standard support tickets and customer communications' },
+        { name: 'User', description: 'End user role with permission to submit and view own tickets' },
+      ];
+      const entities = this.repo.create(defaultRoles);
+      await this.repo.save(entities);
+    }
+  }
 
   async create(dto: CreateRoleDto) : Promise<ApiResponse<Role>> {
     const existing = await this.repo.findOne({where: {name: dto.name}});

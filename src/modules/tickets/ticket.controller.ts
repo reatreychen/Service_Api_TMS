@@ -47,6 +47,7 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketService) {}
 
   @Post()
+  @RequirePermissions('tickets:create')
   @ApiOperation({ summary: 'Create a new ticket' })
   @ApiCreatedResponse({ description: 'Ticket created', type: TicketResponseDto })
   @ApiNotFoundResponse({ description: 'Customer, agent, or category not found' })
@@ -55,6 +56,7 @@ export class TicketsController {
   }
 
   @Get()
+  @RequirePermissions('tickets:read')
   @ApiOperation({ summary: 'List/search tickets (paginated, filterable)' })
   @ApiOkResponse({ description: 'Paginated list of tickets', type: TicketListApiResponseDto })
   findAll(@Query() query: QueryTicketDto) {
@@ -69,6 +71,7 @@ export class TicketsController {
   }
 
   @Get(':id')
+  @RequirePermissions('tickets:read')
   @ApiOperation({ summary: 'Get a ticket by ID' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket found', type: TicketResponseDto })

@@ -13,6 +13,7 @@ import { AssignPermissionsDto } from './dto/assign-permissions.dto';
 import { ReplacePermissionsDto } from './dto/replace-permissions.dto';
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 import {ResponseHelper} from "../../comon/helpers/response.helper";
+import {PermissionService} from "../permissions/permission.service";
 
 @Injectable()
 export class RolePermissionsService {
@@ -23,6 +24,7 @@ export class RolePermissionsService {
       private readonly roleRepo: Repository<Role>,
       @InjectRepository(Permission)
       private readonly permissionRepo: Repository<Permission>,
+      private readonly permissionService: PermissionService,
   ) {}
 
   private async ensureRoleExists(roleId: string): Promise<Role> {
@@ -134,6 +136,7 @@ export class RolePermissionsService {
         ? await this.rolePermissionRepo.save(newLinks)
         : [];
 
+    this.permissionService.invalidateRole(roleId);
     return ResponseHelper.success('Permissions assigned to role successfully', saved);
   }
 
@@ -143,6 +146,12 @@ export class RolePermissionsService {
       dto: ReplacePermissionsDto,
   ): Promise<ApiResponse<RolePermission[]>> {
     await this.ensureRoleExists(roleId);
+
+    if (!dto.permissionIds || dto.permissionIds.length === 0) {
+      await this.rolePermissionRepo.delete({ roleId });
+      this.permissionService.invalidateRole(roleId);
+      return ResponseHelper.success('Role permissions replaced successfully', []);
+    }
 
     const permissions = await this.permissionRepo.find({
       where: { id: In(dto.permissionIds) },
@@ -158,6 +167,7 @@ export class RolePermissionsService {
     );
     const saved = await this.rolePermissionRepo.save(newLinks);
 
+    this.permissionService.invalidateRole(roleId);
     return ResponseHelper.success('Role permissions replaced successfully', saved);
   }
 
@@ -171,6 +181,7 @@ export class RolePermissionsService {
     }
 
     await this.rolePermissionRepo.remove(link);
+    this.permissionService.invalidateRole(roleId);
     return ResponseHelper.success('Permission revoked from role successfully', null);
   }
 

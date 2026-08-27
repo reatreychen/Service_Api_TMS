@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, IsArray, IsUUID } from 'class-validator';
+import { IsArray, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class ReplacePermissionsDto {
@@ -12,7 +12,6 @@ export class ReplacePermissionsDto {
         type: [String],
     })
     @IsArray()
-    @ArrayNotEmpty()
     @IsUUID('4', { each: true })
     permissionIds: string[];
 }

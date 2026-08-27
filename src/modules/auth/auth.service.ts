@@ -8,10 +8,12 @@ import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
+import { Role } from '../roles/entities/role.entity';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { LoginDto } from './dto/login.dto';
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 import {ResponseHelper} from "../../comon/helpers/response.helper";
+import {TelegramService} from "../telegram/telegram.service";
 
 const MAX_FAILED_ATTEMPTS = 5;
 
@@ -27,7 +29,10 @@ export class AuthService {
     constructor(
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
+        @InjectRepository(Role)
+        private readonly roleRepo: Repository<Role>,
         private readonly jwtService: JwtService,
+        private readonly telegramService: TelegramService,
     ) {}
 
     private sanitize(user: User) {
@@ -60,13 +65,27 @@ export class AuthService {
         const { password, ...rest } = dto;
         const passwordHash = await bcrypt.hash(password, 10);
 
-        const user = this.userRepo.create({ ...rest, passwordHash });
+        // Auto-assign the default 'User' role if no roleId provided
+        let roleId = dto.roleId;
+        if (!roleId) {
+            const defaultRole = await this.roleRepo.findOne({ where: { name: 'User' } });
+            if (defaultRole) roleId = defaultRole.id;
+        }
+
+        const user = this.userRepo.create({ ...rest, passwordHash, roleId });
         const saved = await this.userRepo.save(user);
 
         const fullUser = (await this.userRepo.findOne({
             where: { id: saved.id },
             relations: ['role', 'department'],
         })) || saved;
+
+        // Send Telegram Notification for new User Registration
+        try {
+            void this.telegramService.notifyUserRegistration(fullUser);
+        } catch {
+            // Ignore notification error
+        }
 
         const tokens = await this.generateTokens(fullUser);
 
@@ -77,16 +96,34 @@ export class AuthService {
     }
 
     async login(dto: LoginDto): Promise<ApiResponse<any>> {
-        const user = await this.userRepo.findOne({
-            where: { email: dto.email },
-            relations: ['role', 'department'],
-        });
+        const inputEmail = dto.email ? dto.email.trim() : '';
+        const user = await this.userRepo
+            .createQueryBuilder('user')
+            .leftJoinAndSelect('user.role', 'role')
+            .leftJoinAndSelect('user.department', 'department')
+            .where('LOWER(user.email) = LOWER(:email)', { email: inputEmail })
+            .getOne();
+
         if (!user) {
+            try {
+                void this.telegramService.sendMessage(
+                    `<b>⚠️ FAILED LOGIN ATTEMPT</b>\n━━━━━━━━━━━━━━━━━━\n<b>Email Attempted:</b> <code>${inputEmail}</code>\n<b>Status:</b> Unregistered email address.`
+                );
+            } catch {
+                // Ignore telegram error
+            }
             throw new UnauthorizedException('Invalid email or password');
         }
 
         if (user.accountLocked) {
-            throw new UnauthorizedException('Account is locked. Contact an administrator.');
+            try {
+                void this.telegramService.sendMessage(
+                    `<b>🚨 LOCKED ACCOUNT LOGIN ATTEMPT</b>\n━━━━━━━━━━━━━━━━━━\n<b>Email:</b> <code>${user.email}</code>\n<b>Name:</b> ${user.fullName || 'User'}\n<b>Status:</b> Attempted login to a locked account.`
+                );
+            } catch {
+                // Ignore telegram error
+            }
+            throw new UnauthorizedException('Account is locked due to multiple failed login attempts. Contact an administrator.');
         }
 
         if (!user.passwordHash) {
@@ -97,17 +134,49 @@ export class AuthService {
 
         const matches = await bcrypt.compare(dto.password, user.passwordHash);
         if (!matches) {
-            user.failedLoginAttempts += 1;
-            if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+            user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+            const isLocked = user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS;
+            if (isLocked) {
                 user.accountLocked = true;
             }
             await this.userRepo.save(user);
-            throw new UnauthorizedException('Invalid email or password');
+
+            if (isLocked) {
+                try {
+                    void this.telegramService.sendMessage(
+                        `<b>🚨 ACCOUNT LOCKED (3 Failed Attempts)</b>\n━━━━━━━━━━━━━━━━━━\n<b>Name:</b> ${user.fullName || 'User'}\n<b>Email:</b> <code>${user.email}</code>\n<b>Role:</b> ${user.role?.name || 'User'}\n<b>Status:</b> Account automatically locked after 3 failed login attempts.`
+                    );
+                } catch {
+                    // Ignore telegram error
+                }
+                throw new UnauthorizedException(
+                    'Account has been locked due to 3 consecutive failed login attempts. Please contact an administrator.'
+                );
+            } else {
+                const remaining = MAX_FAILED_ATTEMPTS - user.failedLoginAttempts;
+                try {
+                    void this.telegramService.sendMessage(
+                        `<b>⚠️ FAILED LOGIN ATTEMPT (${user.failedLoginAttempts}/${MAX_FAILED_ATTEMPTS})</b>\n━━━━━━━━━━━━━━━━━━\n<b>Email:</b> <code>${user.email}</code>\n<b>Failed Attempts:</b> ${user.failedLoginAttempts} / ${MAX_FAILED_ATTEMPTS}\n<b>Remaining Attempts:</b> ${remaining}`
+                    );
+                } catch {
+                    // Ignore telegram error
+                }
+                throw new UnauthorizedException(
+                    `Invalid email or password. Warning: ${remaining} attempt${remaining > 1 ? 's' : ''} remaining before account lock.`
+                );
+            }
         }
 
         if (user.failedLoginAttempts > 0) {
             user.failedLoginAttempts = 0;
             await this.userRepo.save(user);
+        }
+
+        // Send Telegram Notification for User Login
+        try {
+            void this.telegramService.notifyUserLogin(user);
+        } catch {
+            // Ignore notification error
         }
 
         const tokens = await this.generateTokens(user);
@@ -150,7 +219,10 @@ export class AuthService {
     }
 
     async refreshTokens(userId: string): Promise<ApiResponse<any>> {
-        const user = await this.userRepo.findOne({ where: { id: userId } });
+        const user = await this.userRepo.findOne({
+            where: { id: userId },
+            relations: ['role'],
+        });
         if (!user) {
             throw new UnauthorizedException('User not found');
         }

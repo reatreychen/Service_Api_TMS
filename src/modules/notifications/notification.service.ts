@@ -1,17 +1,21 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { NotificationsGateway } from './notifications.gateway';
 import { QueryNotificationsDto } from './dto/query-notifications.dto';
+import { TelegramService } from '../telegram/telegram.service';
 
 @Injectable()
 export class NotificationService {
+    private readonly logger = new Logger(NotificationService.name);
+
     constructor(
         @InjectRepository(Notification)
         private readonly notificationRepo: Repository<Notification>,
         private readonly gateway: NotificationsGateway,
+        private readonly telegramService: TelegramService,
     ) {}
     async findAllForUser(userId: string, query: QueryNotificationsDto) {
         const { isRead, page = 1, limit = 20 } = query;
@@ -117,8 +121,18 @@ export class NotificationService {
     async create(dto: CreateNotificationDto): Promise<Notification> {
         const notification = this.notificationRepo.create(dto);
         const saved = await this.notificationRepo.save(notification);
-        // Push the WS event immediately after commit
+
+        // Push WebSocket real-time event
         this.gateway.pushToUser(dto.userId, saved);
+
+        // Push Telegram message
+        try {
+            const text = `<b>🔔 ${saved.title}</b>\n${saved.body}`;
+            void this.telegramService.sendMessage(text);
+        } catch (tErr) {
+            this.logger.warn(`Failed to push notification to Telegram: ${tErr}`);
+        }
+
         return saved;
     }
 

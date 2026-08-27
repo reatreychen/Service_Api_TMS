@@ -63,6 +63,7 @@ export class CategoriesService {
     const qb = this.categoryRepo
         .createQueryBuilder('category')
         .leftJoinAndSelect('category.department', 'department')
+        .loadRelationCountAndMap('category.itemCount', 'category.tickets')
         .orderBy('category.name', 'ASC')
         .skip((page - 1) * limit)
         .take(limit);

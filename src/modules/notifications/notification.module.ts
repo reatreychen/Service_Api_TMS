@@ -10,12 +10,11 @@ import { NotificationService } from './notification.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Notification]),
-    // Use registerAsync so the secret is read AFTER ConfigModule has loaded .env
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET'),
+        secret: config.get<string>('SECRET_KEY_ACCESS_TOKEN') || config.get<string>('JWT_SECRET'),
       }),
     }),
   ],

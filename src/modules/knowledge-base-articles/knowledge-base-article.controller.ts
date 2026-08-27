@@ -30,7 +30,7 @@ export class KnowledgeBaseArticleController {
   @ApiCreatedResponse({ description: 'The article has been successfully created.', type: KnowledgeBaseArticle })
   create(@Req() req, @Body() dto: CreateKnowledgeBaseArticleDto) {
     if (!dto.createdBy && req.user) {
-      dto.createdBy = req.user.id;
+      dto.createdBy = req.user?.userId || req.user?.id;
     }
     return this.service.create(dto);
   }

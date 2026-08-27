@@ -13,9 +13,14 @@ import { Notification } from './entities/notification.entity';
 
 @WebSocketGateway({
     namespace: '/ws/notifications',
-    // CORS is configured dynamically in afterInit() via ConfigService
-    // so that environment variables are fully loaded first.
-    cors: true,
+    cors: {
+        origin: [
+            process.env.FRONTEND_URL || 'http://localhost:3000',
+            'http://localhost:5173',
+            'https://tms.sv50.uk',
+        ],
+        credentials: true,
+    },
 })
 export class NotificationsGateway
     implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
@@ -25,7 +30,6 @@ export class NotificationsGateway
 
     private readonly logger = new Logger(NotificationsGateway.name);
 
-    /** userId → Set<socketId>  – tracks all active sockets per user */
     private userSockets = new Map<string, Set<string>>();
 
     constructor(
@@ -33,23 +37,22 @@ export class NotificationsGateway
         private readonly configService: ConfigService,
     ) {}
 
-    // ─── Lifecycle hooks ────────────────────────────────────────────────────────
-
     afterInit(server: Server) {
-        // Apply CORS after ConfigModule has loaded .env
         const frontendUrl = this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
         const allowedOrigins = [frontendUrl, 'https://tms.sv50.uk'];
-        server.engine.opts.cors = {
-            origin: allowedOrigins,
-            credentials: true,
-        };
+        if (server?.engine?.opts) {
+            server.engine.opts.cors = {
+                origin: allowedOrigins,
+                credentials: true,
+            };
+        }
         this.logger.log(`[INIT] Notifications gateway ready. Allowed origins: ${allowedOrigins.join(', ')}`);
     }
 
     async handleConnection(client: Socket) {
         try {
             const token = this.extractToken(client);
-            const jwtSecret = this.configService.get<string>('JWT_SECRET');
+            const jwtSecret = this.configService.get<string>('SECRET_KEY_ACCESS_TOKEN') || this.configService.get<string>('JWT_SECRET');
             const payload = this.jwtService.verify(token, { secret: jwtSecret });
             const userId: string = payload.sub;
 
@@ -83,38 +86,29 @@ export class NotificationsGateway
         this.logger.log(`[DISCONNECT] socket=${client.id} user=${userId ?? 'unknown'}`);
     }
 
-    // ─── Push helpers (called from NotificationService) ─────────────────────────
-
-    /** Push a brand-new notification to a specific user */
     pushToUser(userId: string, notification: Notification) {
         this.server.to(this.roomFor(userId)).emit('notification:new', notification);
     }
 
-    /** Notify all tabs/devices of a single read event */
     pushReadUpdate(userId: string, notificationId: string) {
         this.server
             .to(this.roomFor(userId))
             .emit('notification:read', { id: notificationId });
     }
 
-    /** Notify all tabs/devices that every notification was read */
     pushReadAllUpdate(userId: string) {
         this.server.to(this.roomFor(userId)).emit('notification:read-all');
     }
 
-    /** Notify all tabs/devices that a notification was deleted */
     pushDeleteUpdate(userId: string, notificationId: string) {
         this.server
             .to(this.roomFor(userId))
             .emit('notification:deleted', { id: notificationId });
     }
 
-    /** Returns the number of currently connected users (useful for monitoring) */
     getConnectedUserCount(): number {
         return this.userSockets.size;
     }
-
-    // ─── Private helpers ────────────────────────────────────────────────────────
 
     private roomFor(userId: string): string {
         return `user:${userId}`;

@@ -31,24 +31,20 @@ import { Notification } from './entities/notification.entity';
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationService) {}
 
-  /** List paginated notifications for the authenticated user */
   @Get()
   @ApiOperation({ summary: "List current user's notifications (paginated)" })
   @ApiOkResponse({ type: [Notification] })
   findAll(@Req() req, @Query() query: QueryNotificationsDto) {
-    return this.notificationsService.findAllForUser(req.user.id, query);
+    const userId = req.user?.userId || req.user?.id;
+    return this.notificationsService.findAllForUser(userId, query);
   }
 
-  /**
-   * Lightweight badge-count endpoint.
-   * Uses a scalar COUNT query — never loads notification rows.
-   * Call this on page load to update the bell badge without a full list fetch.
-   */
   @Get('unread-count')
   @ApiOperation({ summary: 'Get unread notification count (fast scalar query)' })
   @ApiOkResponse({ schema: { properties: { count: { type: 'number' } } } })
   getUnreadCount(@Req() req) {
-    return this.notificationsService.getUnreadCount(req.user.id);
+    const userId = req.user?.userId || req.user?.id;
+    return this.notificationsService.getUnreadCount(userId);
   }
 
   /**
@@ -60,7 +56,8 @@ export class NotificationsController {
   @ApiOperation({ summary: "Mark all of current user's notifications as read" })
   @ApiOkResponse({ schema: { properties: { updated: { type: 'number' } } } })
   markAllAsRead(@Req() req) {
-    return this.notificationsService.markAllAsRead(req.user.id);
+    const userId = req.user?.userId || req.user?.id;
+    return this.notificationsService.markAllAsRead(userId);
   }
 
   /** Mark a single notification as read (idempotent) */
@@ -73,7 +70,8 @@ export class NotificationsController {
     @Req() req,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.notificationsService.markAsRead(req.user.id, id);
+    const userId = req.user?.userId || req.user?.id;
+    return this.notificationsService.markAsRead(userId, id);
   }
 
   /** Delete a notification permanently */
@@ -86,6 +84,7 @@ export class NotificationsController {
     @Req() req,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.notificationsService.remove(req.user.id, id);
+    const userId = req.user?.userId || req.user?.id;
+    return this.notificationsService.remove(userId, id);
   }
 }

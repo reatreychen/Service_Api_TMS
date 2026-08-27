@@ -19,8 +19,11 @@ import { Report } from "../modules/reports/entities/report.entity";
 import { ResourceItem } from "../modules/resources/entities/resource.entity";
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
-  const dbUrl = process.env.DATABASE_URL;
-  const isSslNeeded = process.env.DB_SSL === "true" || !!dbUrl;
+  const dbUrl = process.env.DATABASE_URL?.trim();
+  const isSslNeeded =
+    process.env.DB_SSL === "true" ||
+    (!!dbUrl && (dbUrl.includes("sslmode=require") || dbUrl.includes("neon.tech")));
+
   const sslOption = isSslNeeded ? { rejectUnauthorized: false } : false;
 
   const entities = [
@@ -70,3 +73,4 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
     logging: process.env.DB_LOGGING === "true",
   };
 }
+

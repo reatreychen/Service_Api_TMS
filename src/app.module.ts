@@ -22,14 +22,15 @@ import { KnowledgeBaseArticleModule } from './modules/knowledge-base-articles/kn
 import { ReportModule } from './modules/reports/report.module';
 import { AuditLogModule } from './modules/audit-logs/audit-log.module';
 import { ResourcesModule } from './modules/resources/resource.module';
+import { TelegramModule } from './modules/telegram/telegram.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: [
-        `.env.${process.env.NODE_ENV}.local`,
-        `.env.${process.env.NODE_ENV}`,
+        `.env.${process.env.NODE_ENV || 'development'}.local`,
+        `.env.${process.env.NODE_ENV || 'development'}`,
         '.env.local',
         '.env',
       ],
@@ -55,6 +56,7 @@ import { ResourcesModule } from './modules/resources/resource.module';
     ReportModule,
     AuditLogModule,
     ResourcesModule,
+    TelegramModule,
   ],
 })
 export class AppModule {}

@@ -2,11 +2,13 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TicketComment } from './entities/ticket-comment.entity';
+import { Ticket } from '../tickets/entities/ticket.entity';
 import { CreateTicketCommentDto } from './dto/create-ticket-comment.dto';
 import { UpdateTicketCommentDto } from './dto/update-ticket-comment.dto';
 import { QueryTicketCommentDto } from './dto/query-ticket-comment.dto';
 import { ApiResponse } from '../../comon/interfaces/api-response.interface';
 import { ResponseHelper } from '../../comon/helpers/response.helper';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class TicketCommentService {
@@ -15,12 +17,47 @@ export class TicketCommentService {
   constructor(
     @InjectRepository(TicketComment)
     private readonly repo: Repository<TicketComment>,
+    @InjectRepository(Ticket)
+    private readonly ticketRepo: Repository<Ticket>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(dto: CreateTicketCommentDto): Promise<ApiResponse<TicketComment>> {
     const entity = this.repo.create(dto as Partial<TicketComment>);
     try {
       const saved = await this.repo.save(entity);
+
+      // Trigger notification for comment
+      try {
+        const ticket = await this.ticketRepo.findOne({ where: { id: dto.ticketId } });
+        if (ticket) {
+          const ticketNum = ticket.ticketNumber ? `#${ticket.ticketNumber}` : `#${ticket.id.slice(0, 8)}`;
+          const previewText = dto.message.length > 80 ? `${dto.message.slice(0, 80)}...` : dto.message;
+
+          // If customer sent comment, notify assigned agent
+          if (dto.userId === ticket.customerId) {
+            if (ticket.assignedAgentId) {
+              await this.notificationService.create({
+                userId: ticket.assignedAgentId,
+                title: 'New Customer Message',
+                body: `New message on ticket ${ticketNum}: "${previewText}"`,
+              });
+            }
+          } else {
+            // Agent/Admin sent comment, notify customer
+            if (ticket.customerId && ticket.customerId !== dto.userId) {
+              await this.notificationService.create({
+                userId: ticket.customerId,
+                title: 'New Ticket Reply',
+                body: `An agent replied on ticket ${ticketNum}: "${previewText}"`,
+              });
+            }
+          }
+        }
+      } catch (notifErr: any) {
+        this.logger.error(`Failed to send comment notification: ${notifErr?.message || notifErr}`);
+      }
+
       return ResponseHelper.success('Ticket comment created successfully', saved);
     } catch (error) {
       this.logger.error(`Failed to create ticket comment: ${error.message}`);

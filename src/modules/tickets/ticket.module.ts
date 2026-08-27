@@ -8,12 +8,14 @@ import { CategoryModule } from "../categories/category.module";
 import { TicketsController } from "./ticket.controller";
 import { TicketService } from "./ticket.service";
 import { PermissionModule } from "../permissions/permission.module";
+import { NotificationsModule } from "../notifications/notification.module";
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Ticket, TicketLog, TicketAssignment, User]),
     CategoryModule,
     PermissionModule,
+    NotificationsModule,
   ],
   controllers: [TicketsController],
   providers: [TicketService],
