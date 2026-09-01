@@ -92,6 +92,18 @@ export class Ticket {
   @Column({ name: 'closed_at', type: 'timestamp', nullable: true })
   closedAt: Date;
 
+  @ApiProperty({ required: false })
+  @Column({ type: 'int', nullable: true })
+  rating: number;
+
+  @ApiProperty({ required: false })
+  @Column({ name: 'rating_feedback', type: 'text', nullable: true })
+  ratingFeedback: string;
+
+  @ApiProperty({ required: false })
+  @Column({ name: 'rated_at', type: 'timestamp', nullable: true })
+  ratedAt: Date;
+
   @OneToMany(() => TicketComment, (comment) => comment.ticket)
   comments: TicketComment[];
 

@@ -4,12 +4,13 @@ import {
   Post,
   Body,
   Param,
+  Query,
   UseGuards,
   Req,
   Res,
   StreamableFile,
 } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { ReportService } from './report.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -29,6 +30,14 @@ export class ReportController {
   create(@Req() req, @Body() dto: CreateReportDto) {
     dto.generatedById = req.user?.id;
     return this.service.create(dto);
+  }
+
+  @Get('analytics')
+  @ApiOperation({ summary: 'Get real-time analytics from the database' })
+  @ApiQuery({ name: 'period', required: false, description: 'Period in days (default: 30)' })
+  @ApiOkResponse({ description: 'Analytics data' })
+  getAnalytics(@Query('period') period?: string) {
+    return this.service.getAnalytics(period ? parseInt(period, 10) : 30);
   }
 
   @Get()

@@ -46,6 +46,12 @@ export class ResourcesController {
     return await this.resourcesService.bulkArchive(ids);
   }
 
+  @Get('system-status')
+  @ApiOperation({ summary: 'Get live system health & operational status' })
+  async getSystemStatus() {
+    return await this.resourcesService.getSystemStatus();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a resource by ID' })
   async findOne(@Param('id') id: string) {

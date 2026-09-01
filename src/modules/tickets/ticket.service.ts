@@ -15,6 +15,7 @@ import {QueryTicketDto} from "./dto/query-ticket.dto";
 import {UpdateTicketStatusDto} from "./dto/update-ticket-status.dto";
 import {UpdateTicketPriorityDto} from "./dto/update-ticket-priority.dto";
 import {AssignTicketDto} from "./dto/assign-ticket.dto";
+import {RateTicketDto} from "./dto/rate-ticket.dto";
 
 import {NotificationService} from "../notifications/notification.service";
 import {TelegramService} from "../telegram/telegram.service";
@@ -53,8 +54,22 @@ export class TicketService {
     }
 
     async create(dto: CreateTicketDto): Promise<ApiResponse<Ticket>> {
+        let slaDueAt: Date | undefined = dto.slaDueAt ? new Date(dto.slaDueAt) : undefined;
+        if (!slaDueAt) {
+            const now = new Date();
+            const hoursMap: Record<string, number> = {
+                CRITICAL: 2,
+                HIGH: 4,
+                MEDIUM: 24,
+                LOW: 48,
+            };
+            const hours = hoursMap[(dto.priority || 'MEDIUM').toUpperCase()] || 24;
+            slaDueAt = new Date(now.getTime() + hours * 3_600_000);
+        }
+
         const ticket = this.ticketRepo.create({
             ...dto,
+            slaDueAt,
             ticketNumber: await this.generateTicketNumber(),
             status: dto.assignedAgentId ? TicketStatus.ASSIGNED : TicketStatus.OPEN,
         });
@@ -475,6 +490,24 @@ export class TicketService {
                 items: urgentItems,
             },
         });
+    }
+
+    async rateTicket(id: string, dto: RateTicketDto): Promise<ApiResponse<Ticket>> {
+        const ticket = await this.ticketRepo.findOne({ where: { id } });
+        if (!ticket) {
+            throw new NotFoundException(`Ticket with id ${id} not found`);
+        }
+        if (ticket.status !== TicketStatus.RESOLVED && ticket.status !== TicketStatus.CLOSED) {
+            throw new BadRequestException('Ratings can only be submitted for resolved or closed tickets');
+        }
+        ticket.rating = dto.rating;
+        if (dto.feedback) {
+            ticket.ratingFeedback = dto.feedback;
+        }
+        ticket.ratedAt = new Date();
+        const updated = await this.ticketRepo.save(ticket);
+
+        return ResponseHelper.success('Thank you for rating your support experience!', updated);
     }
 
     private async generateTicketNumber(): Promise<string> {

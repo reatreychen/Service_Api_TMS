@@ -12,14 +12,14 @@ export class TelegramService implements OnModuleInit {
   private readonly logger = new Logger(TelegramService.name);
   private token: string =
     process.env.TELEGRAM_BOT_TOKEN ||
-    '8863849215:AAHPRSb4kpRHkkHk_ZEMfAUxnVXKj3vsQLI';
+    '8863849215:AAHJAUZp19IzHQUjmtnT-FqgcqmDTSJCol0';
   private targetChatId: string | null = process.env.DEFAULT_TELEGRAM_CHAT_ID || '5037427308';
   private botInfo: TelegramBotInfo | null = null;
 
   async onModuleInit() {
     this.token =
       process.env.TELEGRAM_BOT_TOKEN ||
-      '8863849215:AAHPRSb4kpRHkkHk_ZEMfAUxnVXKj3vsQLI';
+      '8863849215:AAHJAUZp19IzHQUjmtnT-FqgcqmDTSJCol0';
     this.targetChatId = process.env.DEFAULT_TELEGRAM_CHAT_ID || '5037427308';
     await this.fetchBotInfo();
     await this.autoDiscoverChatId();

@@ -28,6 +28,7 @@ import { UpdateTicketStatusDto } from './dto/update-ticket-status.dto';
 import { UpdateTicketPriorityDto } from './dto/update-ticket-priority.dto';
 import { AssignTicketDto } from './dto/assign-ticket.dto';
 import { QueryTicketDto } from './dto/query-ticket.dto';
+import { RateTicketDto } from './dto/rate-ticket.dto';
 import { TicketResponseDto, TicketListApiResponseDto } from './dto/ticket-response.dto';
 import { Ticket } from './entities/ticket.entity';
 import {PermissionsGuard} from "../auth/guards/Permissions.guard";
@@ -131,6 +132,17 @@ export class TicketsController {
       @CurrentUser('userId') actorId: string,
   ): Promise<ApiResponse<Ticket>> {
     return this.ticketsService.assign(id, dto, actorId);
+  }
+
+  @Patch(':id/rate')
+  @ApiOperation({ summary: 'Submit customer rating for a resolved or closed ticket' })
+  @ApiParam({ name: 'id', description: 'Ticket UUID' })
+  @ApiOkResponse({ description: 'Rating submitted successfully', type: TicketResponseDto })
+  rate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RateTicketDto,
+  ): Promise<ApiResponse<Ticket>> {
+    return this.ticketsService.rateTicket(id, dto);
   }
 
   @Delete(':id')

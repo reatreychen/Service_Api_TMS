@@ -23,6 +23,7 @@ import { ReportModule } from './modules/reports/report.module';
 import { AuditLogModule } from './modules/audit-logs/audit-log.module';
 import { ResourcesModule } from './modules/resources/resource.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
+import { AiAssistModule } from './modules/ai-assist/ai-assist.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { TelegramModule } from './modules/telegram/telegram.module';
     AuditLogModule,
     ResourcesModule,
     TelegramModule,
+    AiAssistModule,
   ],
 })
 export class AppModule {}

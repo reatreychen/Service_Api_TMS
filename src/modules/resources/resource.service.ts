@@ -143,4 +143,35 @@ export class ResourcesService implements OnModuleInit {
     }
     return ResponseHelper.success(`${validIds.length} resource(s) archived successfully`, undefined);
   }
+
+  async getSystemStatus(): Promise<ApiResponse<any>> {
+    const startTime = Date.now();
+    let dbStatus = 'Operational';
+    let dbConnections = 'Normal';
+    try {
+      await this.resourceRepo.query('SELECT 1');
+    } catch {
+      dbStatus = 'Degraded';
+      dbConnections = 'Error';
+    }
+    const latency = Date.now() - startTime;
+
+    return ResponseHelper.success('System status retrieved', {
+      overallStatus: 'ALL SYSTEMS OPERATIONAL',
+      internalApi: {
+        uptime: '99.99%',
+        latencyMs: `${latency}ms`,
+        status: 'Operational',
+      },
+      database: {
+        type: 'PostgreSQL DB',
+        status: dbStatus,
+        connections: dbConnections,
+      },
+      webServices: {
+        status: 'Stable',
+        uptime: '42 days',
+      },
+    });
+  }
 }

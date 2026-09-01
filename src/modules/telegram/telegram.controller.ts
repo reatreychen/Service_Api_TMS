@@ -36,36 +36,36 @@ export class TelegramController {
     };
   }
 
-  // @Post('test')
-  // @HttpCode(HttpStatus.OK)
-  // async sendTestMessage(@Body() body: { chatId?: string }) {
-  //   let targetChatId = body.chatId || this.telegramService.getChatId() || undefined;
+  @Post('test')
+  @HttpCode(HttpStatus.OK)
+  async sendTestMessage(@Body() body: { chatId?: string }) {
+    let targetChatId = body.chatId || this.telegramService.getChatId() || undefined;
 
-  //   if (!targetChatId) {
-  //     targetChatId = (await this.telegramService.autoDiscoverChatId(true)) || undefined;
-  //   }
+    if (!targetChatId) {
+      targetChatId = (await this.telegramService.autoDiscoverChatId(true)) || undefined;
+    }
 
-  //   if (body.chatId) {
-  //     this.telegramService.setChatId(body.chatId);
-  //   }
+    if (body.chatId) {
+      this.telegramService.setChatId(body.chatId);
+    }
 
-  //   const testMessage = [
-  //     `<b>🔔 TELEGRAM BOT TEST NOTIFICATION</b>`,
-  //     `━━━━━━━━━━━━━━━━━━`,
-  //     `<b>Status:</b> ✅ Connected successfully!`,
-  //     `<b>Bot:</b> @${this.telegramService.getBotDetails().botInfo?.username || 'TmsmessageBot'}`,
-  //     `<b>Target Chat ID:</b> <code>${targetChatId || 'Not Set'}</code>`,
-  //     `\n<i>Kinetic Enterprise TMS Ticket Notifications system is ready.</i>`,
-  //   ].join('\n');
+    const testMessage = [
+      `<b>🔔 TELEGRAM BOT TEST NOTIFICATION</b>`,
+      `━━━━━━━━━━━━━━━━━━`,
+      `<b>Status:</b> ✅ Connected successfully!`,
+      `<b>Bot:</b> @${this.telegramService.getBotDetails().botInfo?.username || 'TmsmessageBot'}`,
+      `<b>Target Chat ID:</b> <code>${targetChatId || 'Not Set'}</code>`,
+      `\n<i>Kinetic Enterprise TMS Ticket Notifications system is ready.</i>`,
+    ].join('\n');
 
-  //   const sent = await this.telegramService.sendMessage(testMessage, targetChatId);
+    const sent = await this.telegramService.sendMessage(testMessage, targetChatId);
 
-  //   return {
-  //     success: sent,
-  //     chatId: targetChatId || this.telegramService.getChatId(),
-  //     message: sent
-  //       ? 'Test message sent successfully to Telegram!'
-  //       : 'Bot message dispatch failed. Please open Telegram app, search for @TmsmessageBot, and click START.',
-  //   };
-  // }
+    return {
+      success: sent,
+      chatId: targetChatId || this.telegramService.getChatId(),
+      message: sent
+        ? 'Test message sent successfully to Telegram!'
+        : 'Bot message dispatch failed. Telegram API token invalid or chat not initialized.',
+    };
+  }
 }
