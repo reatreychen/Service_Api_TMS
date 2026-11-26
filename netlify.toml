@@ -38,10 +38,10 @@
     "rxjs",
     "serverless-http",
     "socket.io",
-    "swagger-ui-express",
+    "swagger-ui-dist",
     "typeorm"
   ]
-  included_files = ["dist/**"]
+  included_files = ["dist/**", "node_modules/swagger-ui-dist/**"]
 
 [[redirects]]
   from = "/api/*"

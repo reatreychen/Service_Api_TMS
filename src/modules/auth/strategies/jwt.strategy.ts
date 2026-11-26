@@ -11,10 +11,17 @@ export interface JwtPayload {
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     constructor() {
+        const secretOrKey =
+            process.env.SECRET_KEY_ACCESS_TOKEN || process.env.JWT_SECRET;
+        if (!secretOrKey) {
+            throw new Error(
+                'Missing SECRET_KEY_ACCESS_TOKEN environment variable (configure it in Netlify Environment Variables or .env)',
+            );
+        }
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: process.env.SECRET_KEY_ACCESS_TOKEN as string,
+            secretOrKey,
         });
     }
 
