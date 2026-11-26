@@ -24,6 +24,7 @@ import { AuditLogModule } from './modules/audit-logs/audit-log.module';
 import { ResourcesModule } from './modules/resources/resource.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { AiAssistModule } from './modules/ai-assist/ai-assist.module';
+import { PricingPlanModule } from './modules/pricing-plans/pricing-plan.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { AiAssistModule } from './modules/ai-assist/ai-assist.module';
     ResourcesModule,
     TelegramModule,
     AiAssistModule,
+    PricingPlanModule,
   ],
 })
 export class AppModule {}

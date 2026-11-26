@@ -6,15 +6,20 @@ import { CreateResourceDto } from './dto/create-resource.dto';
 import { UpdateResourceDto } from './dto/update-resource.dto';
 import { ResponseHelper } from '../../comon/helpers/response.helper';
 import { ApiResponse } from '../../comon/interfaces/api-response.interface';
+import { CloudinaryService } from '../../cloudinary/cloudinary.service';
 
 @Injectable()
 export class ResourcesService implements OnModuleInit {
   constructor(
     @InjectRepository(ResourceItem)
     private readonly resourceRepo: Repository<ResourceItem>,
+    private readonly cloudinaryService: CloudinaryService,
   ) {}
 
   async onModuleInit() {
+    if (process.env.SKIP_SEED_ON_BOOT === 'true') {
+      return;
+    }
     try {
       const count = await this.resourceRepo.count();
       if (count === 0) {
@@ -172,6 +177,17 @@ export class ResourcesService implements OnModuleInit {
         status: 'Stable',
         uptime: '42 days',
       },
+    });
+  }
+
+  async uploadFileToCloudinary(file: Express.Multer.File): Promise<ApiResponse<{ url: string; originalName: string; size: number }>> {
+    const isImage = file.mimetype.startsWith('image/');
+    const folder = isImage ? 'tms/resources/thumbnails' : 'tms/resources/files';
+    const result = await this.cloudinaryService.uploadFile(file.buffer, file.originalname, folder);
+    return ResponseHelper.success('File uploaded to Cloudinary successfully', {
+      url: result.secure_url,
+      originalName: file.originalname,
+      size: file.size,
     });
   }
 }

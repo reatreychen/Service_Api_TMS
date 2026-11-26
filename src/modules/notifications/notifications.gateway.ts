@@ -87,20 +87,24 @@ export class NotificationsGateway
     }
 
     pushToUser(userId: string, notification: Notification) {
+        if (!this.server) return;
         this.server.to(this.roomFor(userId)).emit('notification:new', notification);
     }
 
     pushReadUpdate(userId: string, notificationId: string) {
+        if (!this.server) return;
         this.server
             .to(this.roomFor(userId))
             .emit('notification:read', { id: notificationId });
     }
 
     pushReadAllUpdate(userId: string) {
+        if (!this.server) return;
         this.server.to(this.roomFor(userId)).emit('notification:read-all');
     }
 
     pushDeleteUpdate(userId: string, notificationId: string) {
+        if (!this.server) return;
         this.server
             .to(this.roomFor(userId))
             .emit('notification:deleted', { id: notificationId });

@@ -20,16 +20,17 @@ export class Category {
   @Column({ type: 'varchar' })
   name: string;
 
-  @ApiProperty({ example: 'b3f1c9a0-2e34-4d3f-9b0a-1234567890ab' })
-  @Column({ type: 'uuid', name: 'department_id' })
-  department_id: string;
+  @ApiProperty({ example: 'b3f1c9a0-2e34-4d3f-9b0a-1234567890ab', required: false })
+  @Column({ type: 'uuid', name: 'department_id', nullable: true })
+  department_id: string | null;
 
-  @ApiProperty({ type: () => Department })
+  @ApiProperty({ type: () => Department, required: false })
   @ManyToOne(() => Department, (department) => department.categories, {
-    onDelete: 'CASCADE',
+    onDelete: 'SET NULL',
+    nullable: true,
   })
   @JoinColumn({ name: 'department_id' })
-  department: Department;
+  department?: Department | null;
 
   @ApiProperty({ type: () => Ticket, isArray: true, required: false })
   @OneToMany(() => Ticket, (ticket) => ticket.category)

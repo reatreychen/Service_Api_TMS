@@ -1,0 +1,50 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "npm run build"
+  publish = "public"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = [
+    "@nestjs/common",
+    "@nestjs/config",
+    "@nestjs/core",
+    "@nestjs/jwt",
+    "@nestjs/mapped-types",
+    "@nestjs/passport",
+    "@nestjs/platform-express",
+    "@nestjs/platform-socket.io",
+    "@nestjs/swagger",
+    "@nestjs/typeorm",
+    "@nestjs/websockets",
+    "bcryptjs",
+    "class-transformer",
+    "class-validator",
+    "cloudinary",
+    "express",
+    "multer",
+    "nodemailer",
+    "passport",
+    "passport-google-oauth20",
+    "passport-jwt",
+    "pg",
+    "reflect-metadata",
+    "rxjs",
+    "serverless-http",
+    "socket.io",
+    "swagger-ui-express",
+    "typeorm"
+  ]
+  included_files = ["dist/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+  force = true

@@ -53,6 +53,14 @@ export class ResourceItem {
   @Column({ type: 'varchar', nullable: true })
   scheduleTime?: string;
 
+  @ApiProperty({ example: 'https://res.cloudinary.com/demo/image/upload/sample.pdf' })
+  @Column({ type: 'text', nullable: true })
+  fileUrl?: string;
+
+  @ApiProperty({ example: 'https://res.cloudinary.com/demo/image/upload/sample.jpg' })
+  @Column({ type: 'text', nullable: true })
+  thumbnailUrl?: string;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 

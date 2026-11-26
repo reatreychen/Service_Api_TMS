@@ -35,9 +35,16 @@ export class ReportController {
   @Get('analytics')
   @ApiOperation({ summary: 'Get real-time analytics from the database' })
   @ApiQuery({ name: 'period', required: false, description: 'Period in days (default: 30)' })
+  @ApiQuery({ name: 'department', required: false, description: 'Department filter (default: All Departments)' })
   @ApiOkResponse({ description: 'Analytics data' })
-  getAnalytics(@Query('period') period?: string) {
-    return this.service.getAnalytics(period ? parseInt(period, 10) : 30);
+  getAnalytics(
+    @Query('period') period?: string,
+    @Query('department') department?: string,
+  ) {
+    return this.service.getAnalytics(
+      period ? parseInt(period, 10) : 30,
+      department,
+    );
   }
 
   @Get()

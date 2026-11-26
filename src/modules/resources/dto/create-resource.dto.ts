@@ -51,4 +51,14 @@ export class CreateResourceDto {
   @IsString()
   @IsOptional()
   scheduleTime?: string;
+
+  @ApiPropertyOptional({ example: 'https://res.cloudinary.com/demo/image/upload/sample.pdf' })
+  @IsString()
+  @IsOptional()
+  fileUrl?: string;
+
+  @ApiPropertyOptional({ example: 'https://res.cloudinary.com/demo/image/upload/sample.jpg' })
+  @IsString()
+  @IsOptional()
+  thumbnailUrl?: string;
 }

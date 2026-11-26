@@ -75,6 +75,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
    * Broadcasts a new message to all clients connected to the specific session room.
    */
   broadcastMessage(sessionId: string, message: ChatMessage) {
+    if (!this.server) return;
     this.server.to(sessionId).emit('new_message', message);
   }
 }

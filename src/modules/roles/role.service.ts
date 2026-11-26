@@ -15,6 +15,9 @@ export class RoleService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    if (process.env.SKIP_SEED_ON_BOOT === 'true') {
+      return;
+    }
     const count = await this.repo.count();
     if (count === 0) {
       const defaultRoles = [

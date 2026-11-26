@@ -25,6 +25,10 @@ export class PermissionService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    if (process.env.SKIP_SEED_ON_BOOT === 'true') {
+      return;
+    }
+    await this.cleanupDuplicatePermissions();
     await this.seedPermissions();
     await this.seedDefaultRolePermissions();
   }
@@ -43,6 +47,8 @@ export class PermissionService implements OnModuleInit {
       { module: 'ticket_comments', action: 'read' },
       { module: 'knowledge_base', action: 'read' },
       { module: 'categories', action: 'read' },
+      { module: 'resources', action: 'read' },
+      { module: 'pricing_plans', action: 'read' },
     ];
 
     const agentPerms = [
@@ -60,6 +66,10 @@ export class PermissionService implements OnModuleInit {
       { module: 'knowledge_base', action: 'create' },
       { module: 'knowledge_base', action: 'update' },
       { module: 'knowledge_base', action: 'delete' },
+      { module: 'resources', action: 'create' },
+      { module: 'resources', action: 'update' },
+      { module: 'pricing_plans', action: 'create' },
+      { module: 'pricing_plans', action: 'update' },
       { module: 'categories', action: 'create' },
       { module: 'categories', action: 'update' },
       { module: 'agents', action: 'read' },
@@ -69,12 +79,31 @@ export class PermissionService implements OnModuleInit {
       { module: 'audit_logs', action: 'read' },
     ];
 
+    const allPermissions = await this.repo.find();
+
     for (const role of roles) {
+      const existingCount = await this.rolePermRepo.count({ where: { roleId: role.id } });
+      if (existingCount > 0) {
+        // Role already has configured permissions in DB, do not overwrite admin configurations
+        continue;
+      }
+
       const lower = role.name.toLowerCase();
-      if (lower.includes('admin')) continue; // Admin has '*'
 
       let permList = userPerms;
-      if (lower.includes('manager')) {
+      if (lower.includes('admin')) {
+        // Assign all permissions for Admin roles in DB
+        for (const permission of allPermissions) {
+          const alreadyLinked = await this.rolePermRepo.findOne({
+            where: { roleId: role.id, permissionId: permission.id },
+          });
+          if (!alreadyLinked) {
+            await this.rolePermRepo.save(this.rolePermRepo.create({ roleId: role.id, permissionId: permission.id }));
+          }
+        }
+        this.cache.delete(role.id);
+        continue;
+      } else if (lower.includes('manager')) {
         permList = managerPerms;
       } else if (lower.includes('agent')) {
         permList = agentPerms;
@@ -134,6 +163,16 @@ export class PermissionService implements OnModuleInit {
       { module: 'knowledge_base', action: 'update' },
       { module: 'knowledge_base', action: 'delete' },
 
+      { module: 'resources', action: 'create' },
+      { module: 'resources', action: 'read' },
+      { module: 'resources', action: 'update' },
+      { module: 'resources', action: 'delete' },
+
+      { module: 'pricing_plans', action: 'create' },
+      { module: 'pricing_plans', action: 'read' },
+      { module: 'pricing_plans', action: 'update' },
+      { module: 'pricing_plans', action: 'delete' },
+
       { module: 'audit_logs', action: 'read' },
       { module: 'audit_logs', action: 'export' },
 
@@ -145,35 +184,53 @@ export class PermissionService implements OnModuleInit {
       { module: 'ticket_comments', action: 'delete' },
     ];
 
-    for (const p of defaultPermissions) {
-      try {
-        const exists = await this.repo.findOne({ where: { module: p.module, action: p.action } });
-        if (!exists) {
-          await this.repo.save(this.repo.create(p));
-        }
-      } catch (e) {}
+    const existingPermissions = await this.repo.find();
+    const existingKeys = new Set(
+      existingPermissions.map(
+        (p) => `${p.module.trim().toLowerCase()}:${p.action.trim().toLowerCase()}`,
+      ),
+    );
+    const missingPermissions = defaultPermissions.filter(
+      (p) => !existingKeys.has(`${p.module.toLowerCase()}:${p.action.toLowerCase()}`),
+    );
+    if (missingPermissions.length > 0) {
+      await this.repo.save(this.repo.create(missingPermissions));
     }
   }
 
-  async create(dto: CreatePermissionDto):Promise<ApiResponse<Permission>> {
-    const existing = await this.repo.findOne({
-        where: { module: dto.module, action: dto.action },
-    })
+  async create(dto: CreatePermissionDto): Promise<ApiResponse<Permission>> {
+    const mod = dto.module.trim().toLowerCase();
+    const act = dto.action.trim().toLowerCase();
+    const existing = await this.repo
+      .createQueryBuilder('p')
+      .where('LOWER(p.module) = :mod AND LOWER(p.action) = :act', { mod, act })
+      .getOne();
 
-    // validation to check if permission already exists
     if (existing) {
-      throw new ConflictException(`Permission with module '${dto.module}' and action '${dto.action}' already exists`);
+      return ResponseHelper.success('Permission already exists', existing);
     }
-  
-    const permission = this.repo.create(dto);
+
+    const permission = this.repo.create({
+      module: dto.module.trim(),
+      action: dto.action.trim(),
+    });
     const saved = await this.repo.save(permission);
     return ResponseHelper.success('Permission created successfully', saved);
   }
 
-  async findAll():Promise<ApiResponse<Permission[]>> {
-    // await this.seedPermissions();
+  async findAll(): Promise<ApiResponse<Permission[]>> {
+    await this.cleanupDuplicatePermissions();
     const permissions = await this.repo.find({ order: { module: 'ASC', action: 'ASC' } });
-    return ResponseHelper.success('Permissions fetched successfully', permissions);
+    const unique: Permission[] = [];
+    const seen = new Set<string>();
+    for (const p of permissions) {
+      const key = `${p.module.trim().toLowerCase()}:${p.action.trim().toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(p);
+      }
+    }
+    return ResponseHelper.success('Permissions fetched successfully', unique);
   }
 
   async findOne(id: string) : Promise<ApiResponse<Permission>> {
@@ -238,22 +295,9 @@ export class PermissionService implements OnModuleInit {
       relations: ['permission'],
     });
 
-    let permStrings = links
+    const permStrings = links
       .filter((l) => l.permission)
       .map((l) => `${l.permission.module}:${l.permission.action}`);
-
-    // If permStrings is empty or missing tickets:read for non-admin, ensure fallback user permissions
-    if (permStrings.length === 0 || !permStrings.includes('tickets:read')) {
-      const defaultUserStrings = [
-        'tickets:create',
-        'tickets:read',
-        'ticket_comments:create',
-        'ticket_comments:read',
-        'knowledge_base:read',
-        'categories:read',
-      ];
-      permStrings = Array.from(new Set([...permStrings, ...defaultUserStrings]));
-    }
 
     this.cache.set(roleId, permStrings);
     return permStrings;
@@ -270,33 +314,133 @@ export class PermissionService implements OnModuleInit {
   async getPermissionsForUser(userId: string): Promise<string[]> {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) {
-      return [
-        'tickets:create',
-        'tickets:read',
-        'ticket_comments:create',
-        'ticket_comments:read',
-        'knowledge_base:read',
-        'categories:read',
-      ];
+      return [];
     }
 
     if (!user.roleId) {
-      const defaultRole = await this.roleRepo.findOne({ where: { name: 'User' } });
+      const defaultRole = await this.roleRepo.findOne({ where: { name: 'user' } }) || await this.roleRepo.findOne({ where: { name: 'User' } });
       if (defaultRole) {
         user.roleId = defaultRole.id;
         await this.userRepo.save(user);
         return this.getPermissionsForRole(defaultRole.id);
       }
-      return [
-        'tickets:create',
-        'tickets:read',
-        'ticket_comments:create',
-        'ticket_comments:read',
-        'knowledge_base:read',
-        'categories:read',
-      ];
+      return [];
     }
 
     return this.getPermissionsForRole(user.roleId);
+  }
+
+  async cleanupDuplicatePermissions() {
+    try {
+      const ALIAS_MAP: Record<string, { module: string; action: string }> = {
+        'tickets:create_ticket': { module: 'tickets', action: 'create' },
+        'tickets:delete_ticket': { module: 'tickets', action: 'delete' },
+        'tickets:update_ticket': { module: 'tickets', action: 'update' },
+        'tickets:view_tickets': { module: 'tickets', action: 'read' },
+        'knowledge_base:view_articles': { module: 'knowledge_base', action: 'read' },
+      };
+      const INVALID_KEYS = ['read:read', 'read_module_permission:read_data'];
+
+      const allPerms = await this.repo.find();
+      const permByKey = new Map<string, Permission>();
+      for (const p of allPerms) {
+        const key = `${p.module.trim().toLowerCase()}:${p.action.trim().toLowerCase()}`;
+        if (!permByKey.has(key)) {
+          permByKey.set(key, p);
+        }
+      }
+
+      // 1. Remap alias permissions to canonical
+      for (const [legacyKey, target] of Object.entries(ALIAS_MAP)) {
+        const legacyPerm = permByKey.get(legacyKey);
+        const targetKey = `${target.module}:${target.action}`;
+        let canonicalPerm = permByKey.get(targetKey);
+
+        if (legacyPerm) {
+          if (!canonicalPerm) {
+            canonicalPerm = await this.repo.save(this.repo.create(target));
+            permByKey.set(targetKey, canonicalPerm);
+          }
+
+          const links = await this.rolePermRepo.find({ where: { permissionId: legacyPerm.id } });
+          for (const link of links) {
+            const exists = await this.rolePermRepo.findOne({
+              where: { roleId: link.roleId, permissionId: canonicalPerm.id },
+            });
+            if (!exists) {
+              await this.rolePermRepo.save(
+                this.rolePermRepo.create({ roleId: link.roleId, permissionId: canonicalPerm.id }),
+              );
+            }
+          }
+
+          await this.rolePermRepo.delete({ permissionId: legacyPerm.id });
+          await this.repo.delete({ id: legacyPerm.id });
+          permByKey.delete(legacyKey);
+        }
+      }
+
+      // 2. Remove invalid junk modules
+      for (const invKey of INVALID_KEYS) {
+        const invPerm = permByKey.get(invKey);
+        if (invPerm) {
+          await this.rolePermRepo.delete({ permissionId: invPerm.id });
+          await this.repo.delete({ id: invPerm.id });
+          permByKey.delete(invKey);
+        }
+      }
+
+      // 3. Cleanup exact string duplicates
+      const refreshedPerms = await this.repo.find();
+      const seen = new Map<string, Permission>();
+      const duplicateIds: string[] = [];
+
+      for (const p of refreshedPerms) {
+        const key = `${p.module.trim().toLowerCase()}:${p.action.trim().toLowerCase()}`;
+        if (seen.has(key)) {
+          duplicateIds.push(p.id);
+        } else {
+          seen.set(key, p);
+        }
+      }
+
+      if (duplicateIds.length > 0) {
+        for (const dupId of duplicateIds) {
+          const dupPerm = refreshedPerms.find((p) => p.id === dupId);
+          if (!dupPerm) continue;
+          const key = `${dupPerm.module.trim().toLowerCase()}:${dupPerm.action.trim().toLowerCase()}`;
+          const keeper = seen.get(key);
+          if (keeper && keeper.id !== dupId) {
+            const roleLinks = await this.rolePermRepo.find({ where: { permissionId: dupId } });
+            for (const link of roleLinks) {
+              const keeperLinkExists = await this.rolePermRepo.findOne({
+                where: { roleId: link.roleId, permissionId: keeper.id },
+              });
+              if (!keeperLinkExists) {
+                await this.rolePermRepo.save(
+                  this.rolePermRepo.create({ roleId: link.roleId, permissionId: keeper.id }),
+                );
+              }
+            }
+          }
+        }
+
+        await this.rolePermRepo
+          .createQueryBuilder()
+          .delete()
+          .where('permissionId IN (:...ids)', { ids: duplicateIds })
+          .execute();
+
+        await this.repo
+          .createQueryBuilder()
+          .delete()
+          .where('id IN (:...ids)', { ids: duplicateIds })
+          .execute();
+
+        console.log(`Cleaned up ${duplicateIds.length} duplicate permission records.`);
+      }
+    } catch (e) {
+      console.error('Failed to cleanup duplicate permissions:', e);
+    }
   }
 }

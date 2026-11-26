@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 
 export class CreateCategoryDto {
   @ApiProperty({
@@ -12,11 +12,13 @@ export class CreateCategoryDto {
   @MaxLength(255)
   name: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'b3f1c9a0-2e34-4d3f-9b0a-1234567890ab',
     description: 'ID of the department this category belongs to',
+    nullable: true,
   })
+  @IsOptional()
+  @ValidateIf((_, val) => val !== null && val !== undefined)
   @IsUUID()
-  @IsNotEmpty()
-  department_id: string;
+  department_id?: string | null;
 }

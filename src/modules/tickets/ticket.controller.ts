@@ -103,12 +103,14 @@ export class TicketsController {
   updateStatus(
       @Param('id', ParseUUIDPipe) id: string,
       @Body() dto: UpdateTicketStatusDto,
-      @CurrentUser('userId') actorId: string,
+      @CurrentUser() user: any,
   ): Promise<ApiResponse<Ticket>> {
-    return this.ticketsService.UpdateStatus(id, dto, actorId);
+    const actorId = user?.userId ?? user?.id ?? user?.sub;
+    return this.ticketsService.UpdateStatus(id, dto, actorId, user);
   }
 
   @Patch(':id/priority')
+  @RequirePermissions('tickets:update')
   @ApiOperation({ summary: 'Change ticket priority' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Priority updated', type: TicketResponseDto })
@@ -122,6 +124,7 @@ export class TicketsController {
   }
 
   @Post(':id/assign')
+  @RequirePermissions('tickets:assign')
   @ApiOperation({ summary: 'Assign or reassign an agent to a ticket' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket assigned', type: TicketResponseDto })
@@ -146,6 +149,7 @@ export class TicketsController {
   }
 
   @Delete(':id')
+  @RequirePermissions('tickets:delete')
   @ApiOperation({ summary: 'Delete a ticket' })
   @ApiParam({ name: 'id', description: 'Ticket UUID' })
   @ApiOkResponse({ description: 'Ticket deleted', type: TicketResponseDto })

@@ -6,7 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../roles/entities/role.entity';
 import { CreateUserDto } from '../users/dto/create-user.dto';
@@ -15,7 +15,7 @@ import {ApiResponse} from "../../comon/interfaces/api-response.interface";
 import {ResponseHelper} from "../../comon/helpers/response.helper";
 import {TelegramService} from "../telegram/telegram.service";
 
-const MAX_FAILED_ATTEMPTS = 5;
+const MAX_FAILED_ATTEMPTS = 3;
 
 interface GoogleProfile {
     googleId: string;

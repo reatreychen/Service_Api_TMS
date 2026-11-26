@@ -17,14 +17,22 @@ import { AuditLog } from "../modules/audit-logs/entities/audit-log.entity";
 import { Notification } from "../modules/notifications/entities/notification.entity";
 import { Report } from "../modules/reports/entities/report.entity";
 import { ResourceItem } from "../modules/resources/entities/resource.entity";
+import { PricingPlan } from "../modules/pricing-plans/entities/pricing-plan.entity";
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
   const dbUrl = process.env.DATABASE_URL?.trim();
+  const isServerless =
+    process.env.NETLIFY === "true" ||
+    Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
   const isSslNeeded =
     process.env.DB_SSL === "true" ||
     (!!dbUrl && (dbUrl.includes("sslmode=require") || dbUrl.includes("neon.tech")));
 
   const sslOption = isSslNeeded ? { rejectUnauthorized: false } : false;
+  const poolMax = Number.parseInt(
+    process.env.DB_POOL_MAX ?? (isServerless ? "5" : "10"),
+    10,
+  );
 
   const entities = [
     User,
@@ -44,6 +52,7 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
     Notification,
     Report,
     ResourceItem,
+    PricingPlan,
     AuditLog,
   ];
 
@@ -56,6 +65,9 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
       entities,
       synchronize: process.env.DB_SYNC === "true",
       logging: process.env.DB_LOGGING === "true",
+      extra: {
+        max: Number.isFinite(poolMax) ? poolMax : 5,
+      },
     };
   }
 
@@ -71,6 +83,9 @@ export function typeOrmConfig(): TypeOrmModuleOptions {
     entities,
     synchronize: process.env.DB_SYNC === "true",
     logging: process.env.DB_LOGGING === "true",
+    extra: {
+      max: Number.isFinite(poolMax) ? poolMax : 5,
+    },
   };
 }
 

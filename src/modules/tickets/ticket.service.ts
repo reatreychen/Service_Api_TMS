@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Repository, In} from 'typeorm';
 import {Ticket} from './entities/ticket.entity';
@@ -19,6 +19,7 @@ import {RateTicketDto} from "./dto/rate-ticket.dto";
 
 import {NotificationService} from "../notifications/notification.service";
 import {TelegramService} from "../telegram/telegram.service";
+import {PermissionService} from "../permissions/permission.service";
 
 interface PaginatedTickets {
     data: Ticket[];
@@ -50,53 +51,101 @@ export class TicketService {
         private readonly categoriesService: CategoriesService,
         private readonly notificationService: NotificationService,
         private readonly telegramService: TelegramService,
+        private readonly permissionService: PermissionService,
     ) {
     }
 
     async create(dto: CreateTicketDto): Promise<ApiResponse<Ticket>> {
-        let slaDueAt: Date | undefined = dto.slaDueAt ? new Date(dto.slaDueAt) : undefined;
-        if (!slaDueAt) {
-            const now = new Date();
-            const hoursMap: Record<string, number> = {
-                CRITICAL: 2,
-                HIGH: 4,
-                MEDIUM: 24,
-                LOW: 48,
-            };
-            const hours = hoursMap[(dto.priority || 'MEDIUM').toUpperCase()] || 24;
-            slaDueAt = new Date(now.getTime() + hours * 3_600_000);
-        }
-
-        const ticket = this.ticketRepo.create({
-            ...dto,
-            slaDueAt,
-            ticketNumber: await this.generateTicketNumber(),
-            status: dto.assignedAgentId ? TicketStatus.ASSIGNED : TicketStatus.OPEN,
-        });
-
-        const saved = await this.ticketRepo.save(ticket);
-
-        // Broadcast new ticket notification to Telegram
         try {
-            void this.telegramService.notifyNewTicket(saved);
-        } catch (tErr: any) {
-            this.logger.warn(`Failed to send Telegram creation notification: ${tErr?.message || tErr}`);
-        }
-
-        if (saved.assignedAgentId) {
-            try {
-                const ticketNum = saved.ticketNumber ? `#${saved.ticketNumber}` : `#${saved.id.slice(0, 8)}`;
-                await this.notificationService.create({
-                    userId: saved.assignedAgentId,
-                    title: 'New Ticket Assigned',
-                    body: `You have been assigned ticket ${ticketNum}: "${saved.subject}"`,
-                });
-            } catch (err: any) {
-                this.logger.error(`Failed to send creation notification to agent ${saved.assignedAgentId}: ${err?.message || err}`);
+            let slaDueAt: Date | undefined = dto.slaDueAt ? new Date(dto.slaDueAt) : undefined;
+            if (!slaDueAt) {
+                const now = new Date();
+                const hoursMap: Record<string, number> = {
+                    CRITICAL: 2,
+                    HIGH: 4,
+                    MEDIUM: 24,
+                    LOW: 48,
+                };
+                const hours = hoursMap[(dto.priority || 'MEDIUM').toUpperCase()] || 24;
+                slaDueAt = new Date(now.getTime() + hours * 3_600_000);
             }
-        }
 
-        return ResponseHelper.success('Ticket created successfully', saved);
+            let assignedAgentId = dto.assignedAgentId || null;
+
+            // Strict department agent filtering: ensure ticket is assigned ONLY to an agent in the category's department
+            if (dto.categoryId) {
+                try {
+                    const categoryRes = await this.categoriesService.findOne(dto.categoryId);
+                    const category = categoryRes?.data;
+                    const deptId = category?.department_id || category?.department?.id;
+
+                    if (deptId) {
+                        const departmentAgents = await this.userRepo.find({
+                            where: { departmentId: deptId, isActive: true },
+                        });
+
+                        if (departmentAgents.length > 0) {
+                            const isAgentInDept = assignedAgentId && departmentAgents.some((a) => a.id === assignedAgentId);
+                            if (!isAgentInDept) {
+                                assignedAgentId = departmentAgents[0].id;
+                            }
+                        }
+                    }
+                } catch (cErr: any) {
+                    this.logger.warn(`Failed department agent filtering for category ${dto.categoryId}: ${cErr?.message || cErr}`);
+                }
+            }
+
+            const ticket = this.ticketRepo.create({
+                ...dto,
+                assignedAgentId: assignedAgentId || undefined,
+                slaDueAt,
+                ticketNumber: await this.generateTicketNumber(),
+                status: assignedAgentId ? TicketStatus.ASSIGNED : TicketStatus.OPEN,
+            });
+
+            const saved = await this.ticketRepo.save(ticket);
+
+            // Record ticket assignment log if assigned
+            if (saved.assignedAgentId) {
+                try {
+                    const assignment = this.ticketAssignmentRepo.create({
+                        ticketId: saved.id,
+                        assignedToId: saved.assignedAgentId,
+                        assignedById: saved.customerId || saved.assignedAgentId,
+                        assignedAt: new Date(),
+                    });
+                    await this.ticketAssignmentRepo.save(assignment);
+                } catch (aErr: any) {
+                    this.logger.warn(`Failed to log ticket assignment: ${aErr?.message || aErr}`);
+                }
+            }
+
+            // Broadcast new ticket notification to Telegram
+            try {
+                void this.telegramService.notifyNewTicket(saved);
+            } catch (tErr: any) {
+                this.logger.warn(`Failed to send Telegram creation notification: ${tErr?.message || tErr}`);
+            }
+
+            if (saved.assignedAgentId) {
+                try {
+                    const ticketNum = saved.ticketNumber ? `#${saved.ticketNumber}` : `#${saved.id.slice(0, 8)}`;
+                    await this.notificationService.create({
+                        userId: saved.assignedAgentId,
+                        title: 'New Ticket Assigned',
+                        body: `You have been assigned ticket ${ticketNum}: "${saved.subject}"`,
+                    });
+                } catch (err: any) {
+                    this.logger.error(`Failed to send creation notification to agent ${saved.assignedAgentId}: ${err?.message || err}`);
+                }
+            }
+
+            return ResponseHelper.success('Ticket created successfully', saved);
+        } catch (err: any) {
+            this.logger.error(`Ticket creation failed: ${err?.stack || err?.message || err}`);
+            throw err;
+        }
     }
 
     async findAll(query: QueryTicketDto): Promise<ApiResponse<PaginatedTickets>> {
@@ -181,11 +230,40 @@ export class TicketService {
     async UpdateStatus(
         id: string,
         dto: UpdateTicketStatusDto,
-        actorId: string
+        actorId: string,
+        user?: any,
     ): Promise<ApiResponse<Ticket>> {
         const ticket = await this.findEntity(id);
         const from = ticket.status;
         const to = dto.status;
+
+        // Authorize status update:
+        // Users with tickets:update permission can transition tickets.
+        // The customer who created the ticket can mark it as RESOLVED or CLOSED.
+        const isOwner = ticket.customerId === actorId;
+        const roleId = user?.roleId || user?.role_id;
+        let hasUpdatePermission = false;
+
+        if (roleId) {
+            try {
+                const perms = await this.permissionService.getPermissionsForRole(roleId);
+                hasUpdatePermission = perms.includes('*') || perms.includes('tickets:update');
+            } catch {
+                hasUpdatePermission = false;
+            }
+        } else if (user?.role?.name) {
+            const rName = String(user.role.name).toLowerCase();
+            hasUpdatePermission = rName.includes('admin') || rName.includes('agent') || rName.includes('manager');
+        }
+
+        if (!hasUpdatePermission) {
+            if (!isOwner) {
+                throw new ForbiddenException('You do not have permission to update this ticket status.');
+            }
+            if (to !== TicketStatus.RESOLVED && to !== TicketStatus.CLOSED) {
+                throw new ForbiddenException('Customers can only mark their tickets as Resolved or Closed.');
+            }
+        }
 
         if (from == to) {
             return ResponseHelper.success('Ticket status unchanged', ticket);
@@ -482,8 +560,29 @@ export class TicketService {
             };
         });
 
+        // Global KPI Stats across all tickets
+        const unassignedCount = allTickets.filter((t) => !t.assignedAgentId).length;
+        const overdueCount = allTickets.filter(
+            (t) => t.slaDueAt && new Date(t.slaDueAt).getTime() < now && openStatuses.includes(t.status as TicketStatus),
+        ).length;
+        const resolvedTickets = allTickets.filter(
+            (t) => t.resolvedAt && t.createdAt && (t.status === TicketStatus.RESOLVED || t.status === TicketStatus.CLOSED),
+        );
+        let averageResolutionMs = 0;
+        if (resolvedTickets.length > 0) {
+            const validDiffs = resolvedTickets
+                .map((t) => new Date(t.resolvedAt as any).getTime() - new Date(t.createdAt).getTime())
+                .filter((diff) => diff > 0);
+            if (validDiffs.length > 0) {
+                averageResolutionMs = Math.round(validDiffs.reduce((a, b) => a + b, 0) / validDiffs.length);
+            }
+        }
+
         return ResponseHelper.success('Ticket analytics overview fetched successfully', {
             totalTickets,
+            unassignedCount,
+            overdueCount,
+            averageResolutionMs,
             triageInsights,
             urgentSlaWatch: {
                 atRiskCount: urgentItems.length,
@@ -511,12 +610,12 @@ export class TicketService {
     }
 
     private async generateTicketNumber(): Promise<string> {
-        const result = await this.ticketRepo
-            .createQueryBuilder('ticket')
-            .select("MAX(CAST(SUBSTRING(ticket.ticketNumber FROM 5) AS INTEGER))", 'maxNum')
-            .getRawOne();
-
-        const next = (result?.maxNum ?? 0) + 1;
-        return `TCK-${String(next).padStart(5, '0')}`;
+        try {
+            const count = await this.ticketRepo.count();
+            const nextNum = count + 1000 + 1;
+            return `TCK-${nextNum}`;
+        } catch {
+            return `TCK-${Date.now().toString().slice(-6)}`;
+        }
     }
 }

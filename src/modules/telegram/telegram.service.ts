@@ -10,17 +10,42 @@ export interface TelegramBotInfo {
 @Injectable()
 export class TelegramService implements OnModuleInit {
   private readonly logger = new Logger(TelegramService.name);
-  private token: string =
-    process.env.TELEGRAM_BOT_TOKEN ||
-    '8863849215:AAHJAUZp19IzHQUjmtnT-FqgcqmDTSJCol0';
-  private targetChatId: string | null = process.env.DEFAULT_TELEGRAM_CHAT_ID || '5037427308';
+  private token: string = process.env.TELEGRAM_BOT_TOKEN || '';
+  private targetChatId: string | null = process.env.DEFAULT_TELEGRAM_CHAT_ID || '';
   private botInfo: TelegramBotInfo | null = null;
 
+  private get baseUrl(): string {
+    return (process.env.TELEGRAM_API_BASE_URL || 'https://api.telegram.org').replace(/\/+$/, '');
+  }
+
+  private formatError(err: any): string {
+    if (!err) return 'Unknown error';
+    const causeCode = err?.cause?.code;
+    const causeMsg = err?.cause?.message;
+    const details = causeCode ? `[${causeCode}] ${causeMsg || ''}` : causeMsg;
+    return details ? `${err.message || err} (${details.trim()})` : `${err.message || err}`;
+  }
+
   async onModuleInit() {
-    this.token =
-      process.env.TELEGRAM_BOT_TOKEN ||
-      '8863849215:AAHJAUZp19IzHQUjmtnT-FqgcqmDTSJCol0';
-    this.targetChatId = process.env.DEFAULT_TELEGRAM_CHAT_ID || '5037427308';
+    this.token = process.env.TELEGRAM_BOT_TOKEN || '';
+    this.targetChatId = process.env.DEFAULT_TELEGRAM_CHAT_ID || '';
+    
+    // Check if token is explicitly disabled or blank
+    if (!this.token || this.token === 'disabled') {
+      this.logger.warn('Telegram notifications disabled: No bot token configured.');
+      return;
+    }
+
+    const isServerless =
+      process.env.NETLIFY === 'true' ||
+      Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) ||
+      process.env.SKIP_TELEGRAM_INIT === 'true';
+
+    if (isServerless) {
+      this.logger.log('Serverless runtime detected: deferring Telegram startup API calls.');
+      return;
+    }
+
     await this.fetchBotInfo();
     await this.autoDiscoverChatId();
   }
@@ -29,8 +54,11 @@ export class TelegramService implements OnModuleInit {
    * Fetch bot info via getMe
    */
   async fetchBotInfo(): Promise<TelegramBotInfo | null> {
+    if (!this.token) return null;
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.token}/getMe`);
+      const res = await fetch(`${this.baseUrl}/bot${this.token}/getMe`, {
+        signal: AbortSignal.timeout(8000),
+      });
       const data = await res.json();
       if (data.ok && data.result) {
         this.botInfo = {
@@ -41,9 +69,13 @@ export class TelegramService implements OnModuleInit {
         };
         this.logger.log(`Telegram Bot connected: @${this.botInfo.username}`);
         return this.botInfo;
+      } else {
+        this.logger.warn(`Telegram getMe responded with error: ${data.description || 'Unknown error'}`);
       }
-    } catch (err) {
-      this.logger.error(`Failed to fetch Telegram bot info: ${err}`);
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to fetch Telegram bot info: ${this.formatError(err)}. Bot notifications may be offline (check internet connection, DNS, or firewall).`,
+      );
     }
     return null;
   }
@@ -53,8 +85,11 @@ export class TelegramService implements OnModuleInit {
    */
   async autoDiscoverChatId(forceRefresh = false): Promise<string | null> {
     if (this.targetChatId && !forceRefresh) return this.targetChatId;
+    if (!this.token) return null;
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.token}/getUpdates`);
+      const res = await fetch(`${this.baseUrl}/bot${this.token}/getUpdates`, {
+        signal: AbortSignal.timeout(8000),
+      });
       const data = await res.json();
       if (data.ok && Array.isArray(data.result) && data.result.length > 0) {
         // Find the last update with a valid chat id
@@ -73,8 +108,8 @@ export class TelegramService implements OnModuleInit {
           }
         }
       }
-    } catch (err) {
-      this.logger.warn(`Failed to auto-discover Telegram chat ID: ${err}`);
+    } catch (err: any) {
+      this.logger.warn(`Failed to auto-discover Telegram chat ID: ${this.formatError(err)}`);
     }
     return this.targetChatId;
   }
@@ -116,7 +151,7 @@ export class TelegramService implements OnModuleInit {
     }
 
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.token}/sendMessage`, {
+      const res = await fetch(`${this.baseUrl}/bot${this.token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -125,6 +160,7 @@ export class TelegramService implements OnModuleInit {
           parse_mode: parseMode,
           disable_web_page_preview: true,
         }),
+        signal: AbortSignal.timeout(10000),
       });
 
       const data = await res.json();
@@ -133,8 +169,8 @@ export class TelegramService implements OnModuleInit {
         return false;
       }
       return true;
-    } catch (err) {
-      this.logger.error(`Failed to send Telegram message: ${err}`);
+    } catch (err: any) {
+      this.logger.error(`Failed to send Telegram message: ${this.formatError(err)}`);
       return false;
     }
   }

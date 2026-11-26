@@ -6,7 +6,7 @@ import { Role } from '../roles/entities/role.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import {ApiResponse} from "../../comon/interfaces/api-response.interface";
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import {ResponseHelper} from "../../comon/helpers/response.helper";
 import {ChangePasswordDto} from "./dto/change-password.dto";
 const MAX_FAILED_ATTEMPTS = 5;
@@ -21,7 +21,22 @@ export class UserService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    // Seed default demo users if table is empty
+    if (process.env.SKIP_SEED_ON_BOOT === 'true') {
+      return;
+    }
+
+    // 1. Ensure Super Admin role exists
+    let adminRole = await this.roleRepo.findOne({ where: { name: 'Super Admin' } });
+    if (!adminRole) {
+      adminRole = await this.roleRepo.save(
+        this.roleRepo.create({
+          name: 'Super Admin',
+          description: 'Full access to all modules and security settings',
+        }),
+      );
+    }
+
+    // 2. Seed default demo users if table is empty
     const count = await this.userRepo.count();
     if (count === 0) {
       const passwordHash = await bcrypt.hash('TempPass123', 10);
@@ -32,6 +47,7 @@ export class UserService implements OnModuleInit {
           passwordHash,
           jobTitle: 'Senior Support Specialist',
           isActive: true,
+          roleId: adminRole.id,
         },
         {
           fullName: 'Sarah Chen',
@@ -50,6 +66,36 @@ export class UserService implements OnModuleInit {
       ];
       const entities = this.userRepo.create(defaultUsers);
       await this.userRepo.save(entities);
+    }
+
+    // 3. Ensure admin@gmail.com user exists with Super Admin role
+    const adminEmail = 'admin@gmail.com';
+    const adminUser = await this.userRepo.findOne({ where: { email: adminEmail } });
+
+    if (!adminUser) {
+      const adminPasswordHash = await bcrypt.hash('strongPassword123', 10);
+      await this.userRepo.save(
+        this.userRepo.create({
+          fullName: 'System Administrator',
+          email: adminEmail,
+          passwordHash: adminPasswordHash,
+          jobTitle: 'Administrator',
+          isActive: true,
+          roleId: adminRole.id,
+          accountLocked: false,
+          failedLoginAttempts: 0,
+        }),
+      );
+    } else if (
+      adminUser.roleId !== adminRole.id ||
+      adminUser.accountLocked ||
+      !adminUser.isActive
+    ) {
+      adminUser.roleId = adminRole.id;
+      adminUser.accountLocked = false;
+      adminUser.failedLoginAttempts = 0;
+      adminUser.isActive = true;
+      await this.userRepo.save(adminUser);
     }
 
     // Migrate existing users: assign default 'User' role to anyone with null roleId

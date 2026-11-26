@@ -66,6 +66,9 @@ reports/
 # Optional: uploads (if storing user-uploaded files locally)
 /uploads
 
+# Netlify CLI local state
+.netlify/
+
 # Optional: Prisma (if using Prisma)
 # prisma/dev.db
 # prisma/dev.db-journal
