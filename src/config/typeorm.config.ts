@@ -21,16 +21,13 @@ import { PricingPlan } from "../modules/pricing-plans/entities/pricing-plan.enti
 
 export function typeOrmConfig(): TypeOrmModuleOptions {
   const dbUrl = process.env.DATABASE_URL?.trim();
-  const isServerless =
-    process.env.NETLIFY === "true" ||
-    Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
   const isSslNeeded =
     process.env.DB_SSL === "true" ||
     (!!dbUrl && (dbUrl.includes("sslmode=require") || dbUrl.includes("neon.tech")));
 
   const sslOption = isSslNeeded ? { rejectUnauthorized: false } : false;
   const poolMax = Number.parseInt(
-    process.env.DB_POOL_MAX ?? (isServerless ? "5" : "10"),
+    process.env.DB_POOL_MAX ?? "10",
     10,
   );
 

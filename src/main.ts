@@ -1,15 +1,72 @@
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
-import { configureApp, registerPgTimestampParser } from './app.setup';
+import { types } from 'pg';
 
-registerPgTimestampParser();
+function registerPgTimestampParser(): void {
+  types.setTypeParser(1114, (stringValue: string) => {
+    if (!stringValue) return null;
+    const iso = stringValue.includes('T')
+      ? stringValue
+      : stringValue.replace(' ', 'T');
+    return new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
+  });
+}
 
 async function bootstrap() {
+  registerPgTimestampParser();
+
   const app = await NestFactory.create(AppModule);
-  configureApp(app);
+
+  // Body size limits
+  app.use(json({ limit: '50mb' }));
+  app.use(urlencoded({ limit: '50mb', extended: true }));
+
+  app.setGlobalPrefix('api/v1');
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
+
+  // CORS — allow frontend origin(s) from env
+  const rawOrigins = [
+    process.env.FRONTEND_URL,
+    process.env.CORS_ORIGINS,
+    'http://localhost:3000',
+  ]
+    .filter(Boolean)
+    .flatMap((v) =>
+      String(v)
+        .split(',')
+        .map((s) => s.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
+    );
+  const allowedOrigins = Array.from(new Set(rawOrigins));
+
+  app.enableCors({
+    origin: allowedOrigins,
+    credentials: true,
+  });
+
+  // Swagger UI
+  const config = new DocumentBuilder()
+    .setTitle('TMS API')
+    .setDescription('API documentation for the TMS backend')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api/v1/docs', app, document);
 
   const port = process.env.PORT ?? 8000;
   await app.listen(port);
+  console.log(`Application running on port ${port}`);
 }
 
 bootstrap();

@@ -7,16 +7,10 @@ import { JwtPayload } from './jwt.strategy';
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
     constructor() {
-        const secretOrKey = process.env.SECRET_KEY_REFRESH_TOKEN;
-        if (!secretOrKey) {
-            throw new Error(
-                'Missing SECRET_KEY_REFRESH_TOKEN environment variable (configure it in Netlify Environment Variables or .env)',
-            );
-        }
         super({
             jwtFromRequest : ExtractJwt.fromBodyField('refreshToken'),
             ignoreExpiration: false,
-            secretOrKey,
+            secretOrKey: process.env.SECRET_KEY_REFRESH_TOKEN as string,
             passReqToCallback : true,
         });
     }

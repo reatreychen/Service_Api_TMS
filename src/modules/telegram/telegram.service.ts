@@ -36,13 +36,10 @@ export class TelegramService implements OnModuleInit {
       return;
     }
 
-    const isServerless =
-      process.env.NETLIFY === 'true' ||
-      Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) ||
-      process.env.SKIP_TELEGRAM_INIT === 'true';
+    const skipInit = process.env.SKIP_TELEGRAM_INIT === 'true';
 
-    if (isServerless) {
-      this.logger.log('Serverless runtime detected: deferring Telegram startup API calls.');
+    if (skipInit) {
+      this.logger.log('SKIP_TELEGRAM_INIT is set: deferring Telegram startup API calls.');
       return;
     }
 
