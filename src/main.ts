@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
@@ -18,7 +19,10 @@ function registerPgTimestampParser(): void {
 async function bootstrap() {
   registerPgTimestampParser();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Trust reverse proxy headers (X-Forwarded-Proto / Host) for HTTPS OAuth redirects
+  app.set('trust proxy', 1);
 
   // Body size limits
   app.use(json({ limit: '50mb' }));
