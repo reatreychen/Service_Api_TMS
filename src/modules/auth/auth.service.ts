@@ -56,6 +56,11 @@ export class AuthService {
         return { accessToken, refreshToken };
     }
 
+    private async getDefaultRoleId(): Promise<string | undefined> {
+        const defaultRole = await this.roleRepo.findOne({ where: { name: 'User' } });
+        return defaultRole?.id;
+    }
+
     async register(dto: CreateUserDto): Promise<ApiResponse<any>> {
         const existing = await this.userRepo.findOne({ where: { email: dto.email } });
         if (existing) {
@@ -66,11 +71,7 @@ export class AuthService {
         const passwordHash = await bcrypt.hash(password, 10);
 
         // Auto-assign the default 'User' role if no roleId provided
-        let roleId = dto.roleId;
-        if (!roleId) {
-            const defaultRole = await this.roleRepo.findOne({ where: { name: 'User' } });
-            if (defaultRole) roleId = defaultRole.id;
-        }
+        const roleId = dto.roleId ?? (await this.getDefaultRoleId());
 
         const user = this.userRepo.create({ ...rest, passwordHash, roleId });
         const saved = await this.userRepo.save(user);
@@ -191,6 +192,7 @@ export class AuthService {
         let user = await this.userRepo.findOne({ where: { email: profile.email } });
 
         if (!user) {
+            const roleId = await this.getDefaultRoleId();
             user = this.userRepo.create({
                 email: profile.email,
                 fullName: profile.fullName,
@@ -198,6 +200,7 @@ export class AuthService {
                 googleId: profile.googleId,
                 passwordHash: null,
                 isActive: true,
+                roleId,
             });
             user = await this.userRepo.save(user);
         } else if (!user.googleId) {

@@ -68,8 +68,12 @@ export class AuthController {
         const result = await this.authService.validateGoogleUser(req.user as any);
 
         const { accessToken, refreshToken } = result.data;
-        const frontendUrl = this.configService.get<string>('FRONTEND_URL') || process.env.FRONTEND_URL || 'http://localhost:3000';
-        const redirectUrl = `${frontendUrl}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}`;
+        const rawFrontendUrl =
+            this.configService.get<string>('FRONTEND_URL') ||
+            process.env.FRONTEND_URL ||
+            'http://localhost:3000';
+        const frontendUrl = rawFrontendUrl.trim().replace(/\/+$/, '');
+        const redirectUrl = `${frontendUrl}/oauth-callback?accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`;
 
         return res.redirect(redirectUrl);
     }
