@@ -45,7 +45,7 @@ Thumbs.db
 .nestcli.json
 
 # Package manager
-package-lock.json
+# Keep package-lock.json tracked for deterministic Docker / CI builds (npm ci)
 yarn.lock
 pnpm-lock.yaml
 

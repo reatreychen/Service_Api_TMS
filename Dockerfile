@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # Prune dev dependencies so production image stays lean
-RUN npm prune --production
+RUN npm prune --omit=dev
 
 # ── Stage 2: Production ──────────────────────────────────────────────────────
 FROM node:20-alpine AS production
