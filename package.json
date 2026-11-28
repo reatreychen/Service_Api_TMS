@@ -7,7 +7,6 @@
   },
   "scripts": {
     "build": "nest build",
-    "build:netlify": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
