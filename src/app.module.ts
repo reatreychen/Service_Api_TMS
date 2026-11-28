@@ -25,8 +25,10 @@ import { ResourcesModule } from './modules/resources/resource.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { AiAssistModule } from './modules/ai-assist/ai-assist.module';
 import { PricingPlanModule } from './modules/pricing-plans/pricing-plan.module';
+import { HealthController } from './health.controller';
 
 @Module({
+  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
