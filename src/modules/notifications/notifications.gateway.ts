@@ -10,15 +10,12 @@ import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Notification } from './entities/notification.entity';
+import { isOriginAllowed } from '../../config/cors.config';
 
 @WebSocketGateway({
     namespace: '/ws/notifications',
     cors: {
-        origin: [
-            process.env.FRONTEND_URL || 'http://localhost:3000',
-            'http://localhost:5173',
-            'https://tms.sv50.uk',
-        ],
+        origin: isOriginAllowed,
         credentials: true,
     },
 })

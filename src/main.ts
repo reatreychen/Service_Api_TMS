@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 import { types } from 'pg';
+import { getAllowedOrigins } from './config/cors.config';
 
 function registerPgTimestampParser(): void {
   types.setTypeParser(1114, (stringValue: string) => {
@@ -21,8 +22,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Trust reverse proxy headers (X-Forwarded-Proto / Host) for HTTPS OAuth redirects
-  app.set('trust proxy', 1);
+  // Trust Cloudflare / reverse proxy headers (CF-Connecting-IP, X-Forwarded-Proto, X-Forwarded-Host)
+  app.set('trust proxy', true);
 
   // Body size limits
   app.use(json({ limit: '50mb' }));
@@ -45,22 +46,8 @@ async function bootstrap() {
   );
 
   // CORS — allow frontend origin(s) from env
-  const rawOrigins = [
-    process.env.FRONTEND_URL,
-    process.env.CORS_ORIGINS,
-    'http://localhost:3000',
-  ]
-    .filter(Boolean)
-    .flatMap((v) =>
-      String(v)
-        .split(',')
-        .map((s) => s.trim().replace(/\/+$/, ''))
-        .filter(Boolean),
-    );
-  const allowedOrigins = Array.from(new Set(rawOrigins));
-
   app.enableCors({
-    origin: allowedOrigins,
+    origin: getAllowedOrigins(),
     credentials: true,
   });
 
@@ -74,9 +61,11 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/v1/docs', app, document);
 
-  const port = process.env.PORT ?? 8000;
+  // Bind 0.0.0.0 so Cloudflare Tunnel (localhost:8000) and reverse proxies can reach the app.
+  // Note: Cloudflare Tunnel supports any local port (e.g. 8000). Direct Cloudflare Orange-Cloud DNS proxy requires PORT=8080/8443 (or 80/443).
+  const port = Number(process.env.PORT) || 8000;
   await app.listen(port, '0.0.0.0');
-  console.log(`Application running on port ${port}`);
+  console.log(`Application running on http://0.0.0.0:${port}`);
 }
 
 bootstrap();
